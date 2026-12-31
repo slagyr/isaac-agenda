@@ -1,0 +1,9 @@
+{:paths ["src" "resources"]
+ :deps {io.github.slagyr/isaac-agent {:git/url "https://github.com/slagyr/isaac-agent.git"
+                                      :git/sha "6f1e827b730f905d09c680668d0ca191e83167e0"}}
+ :aliases
+ {:test {:extra-paths ["spec"]
+         :extra-deps {speclj/speclj {:mvn/version "3.13.0"}
+        io.github.slagyr/gherclj {:git/tag "v1.5.0" :git/sha "c1df8cc"}}}
+  :spec {:main-opts ["-m" "speclj.main" "-c" "-D" "spec"]}
+  :features {:main-opts ["-m" "gherclj.main" "-f" "features" "-s" "isaac.**-steps" "-t" "~wip"]}}}
