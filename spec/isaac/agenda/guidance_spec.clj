@@ -18,7 +18,9 @@
                        (filterv #(= :agenda-reminder (:id %))
                                 (system/compose (fixture/inputs {:allow allow} nil)))))]
       (should= [] (sections [:agenda/record]))
-      (should-contain "agenda__reminder" (:text (first (sections [:agenda/reminder]))))))
+      (let [text (:text (first (sections [:agenda/reminder])))]
+        (doseq [term ["agenda__reminder" "events" "watch" "goal-verified" "cannot observe"]]
+          (should-contain term text)))))
 
   (it "only suggests looking up goals when management is granted"
     (let [sections (fn [allow]

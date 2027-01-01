@@ -29,6 +29,10 @@ for 24 hours after a confirmed reminder.
 have a separate opt-in. A direct requester can schedule, list, move or
 cancel reminders. The daemon delivers the requested text without a model call.
 
+[Event reminders](resources/isaac/agenda/handbook.md#event-reminders) can
+also wait for verification of the requester's goal or a one-shot job signal
+from a trusted local runner. Each source needs explicit configuration.
+
 ## Connecting the host
 
 [Owner handoffs](resources/isaac/agenda/handbook.md#owner-handoffs) require

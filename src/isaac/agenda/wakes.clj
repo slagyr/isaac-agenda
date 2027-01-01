@@ -35,6 +35,7 @@
       (let [updates (into {} (for [[[type id :as k] wake] state
                                    :when (and (= :wake type) (= source (:source wake))
                                               (= match (:match wake)) (not (:signaled wake))
+                                              (not (state [:reminder id]))
                                               (= (:revision wake) (:revision (target crew state id))))]
                                [k (assoc wake :signaled ((:now host)))]))]
         [updates (count updates)]))))
@@ -51,6 +52,9 @@
         {:keys [source at signaled] :as wake} (state [:wake id])
         delivery (state [:delivery id])
         valid? (= revision (:revision wake))
+        event-status (delay (if-let [resolve-event (:event-status host)]
+                              (resolve-event state entry)
+                              :disabled))
         status (cond
                  (not= :open (:state entry)) (:state entry)
                  (#{:started :unknown} (:state delivery)) :unknown
@@ -58,6 +62,7 @@
                  (not valid?) :unregistered
                  (not (contains? (:sources host) source)) :disabled
                  (and trigger-at (not (c/reached? now trigger-at))) :waiting
+                 (:event entry) (if (and (= :ready @event-status) (blocked? crew id)) :blocked @event-status)
                  (not (if (= :clock source) (c/reached? now at) signaled)) :waiting
                  (blocked? crew id) :blocked
                  :else :ready)]
@@ -85,7 +90,7 @@
             now ((:now host))
             phase (:state (inspect crew state entry host now))]
         (case phase
-          :expired [{[:promise id] (close-entry entry :expired now)} :expired]
+          (:expired :missed) [{[:promise id] (close-entry entry phase now)} phase]
           :ready (do
                    (require! (and (fn? (:send! host)) (true? ((:allowed? host) entry))))
                    (let [attempt (str (random-uuid))

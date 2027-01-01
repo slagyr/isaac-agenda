@@ -33,7 +33,7 @@
 
 (defn direct-route [crew purpose]
   (let [config (loader/snapshot "Agenda direct delivery")
-        {:keys [enabled comm to include-outcome]} (get (configured-routes (:agenda config) purpose) crew)
+        {:keys [enabled comm to include-outcome jobs goal-events]} (get (configured-routes (:agenda config) purpose) crew)
         {:keys [crew-goals lido-owner]} (get-in config [:crew crew :agenda])
         slot (get-in config [:comms comm])
         target (destination (or (:type slot) comm) to)
@@ -45,7 +45,9 @@
                (or (nil? (:crew slot)) (= crew (:crew slot)))
                (allow/allowed? slot record))
       (when-let [channel (registry/comm-for comm)]
-        {:channel channel :record record :include? (true? include-outcome)}))))
+        (cond-> {:channel channel :record record :include? (true? include-outcome)}
+          (= :reminder-delivery purpose)
+          (assoc :settings {:jobs jobs :goal-events (and (true? crew-goals) (true? goal-events))}))))))
 
 (defn route [crew] (direct-route crew :review-delivery))
 

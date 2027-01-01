@@ -27,6 +27,9 @@
       :value-spec {:type :map :schema
                    {:enabled {:type :boolean}
                     :comm {:type :id :description "Installed direct messaging slot."}
+                    :goal-events {:type :boolean :description "Offer verification events for this requester's own standalone goals."}
+                    :jobs {:type :map :key-spec {:type :string} :value-spec {:type :string}
+                           :description "Unique job run IDs mapped to descriptions available to this direct requester."}
                     :to {:type :string :description "One approved direct email handle or international iMessage number."}}}}
      :review-delivery
      {:type :map :key-spec {:type :id}
@@ -70,7 +73,7 @@
                        :daily {:type :int :validations [:positive?]}
                        :input {:type :int :validations [:positive?]}
                        :output {:type :int :validations [:positive?]}}}}}}}}}}}
- :isaac/cli {:agenda {:usage "agenda list <crew> | receipts <crew> <turn> | history <crew> <id> | close <crew> | goals <crew> | reviews <crew> | goal <crew>"
+ :isaac/cli {:agenda {:usage "agenda list <crew> | signal <crew> <job-run-id> | receipts <crew> <turn> | history <crew> <id> | close <crew> | goals <crew> | reviews <crew> | goal <crew>"
                       :summary "Inspect promises and receipts or manage private goals"
                       :local-only true
                       :namespace isaac.agenda.cli}}}
