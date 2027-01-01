@@ -1,6 +1,7 @@
 (ns isaac.agenda.review-service
   "Reconcile review delivery with the shared daemon scheduler."
   (:require [isaac.agenda.outbound :as outbound]
+            [isaac.agenda.reminders :as reminders]
             [isaac.foundation.nexus :as nexus]
             [isaac.foundation.reconfigurable :as life]
             [isaac.foundation.scheduler.runtime :as scheduler]))
@@ -14,11 +15,12 @@
   (when-let [runtime (nexus/get :scheduler)]
     (let [generation (random-uuid)]
       (reset! running {:scheduler runtime :generation generation :ids []})
-      (doseq [[crew route] (outbound/routes slice)
+      (doseq [[purpose check!] [[:review-delivery outbound/check!] [:reminder-delivery reminders/check!]]
+              [crew route] (outbound/configured-routes slice purpose)
               :when (true? (:enabled route))]
         (let [handler (fn [_]
                         (when (= generation (:generation @running))
-                          (outbound/check! crew (:clock runtime))))
+                          (check! crew (:clock runtime))))
               id (scheduler/every! runtime 60000 handler {:coalesce :skip})]
           (swap! running update :ids conj id))))))
 

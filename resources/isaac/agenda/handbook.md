@@ -4,6 +4,63 @@ Agenda is an optional module. An installed crew member can record an accepted
 promise to the party served by the current turn. A promise can stand alone.
 Saving it creates no reminder, permission, scheduled job or outgoing message.
 
+## One-time personal reminders
+
+To handle “Remind me tomorrow at noon to return the keys,” add
+`:agenda/reminder` to the crew member's allowed tools and enable a
+dedicated destination in the installation configuration. Merge the
+following example into an existing installation with a comm slot
+named `phone`. Replace the number with the authorized recipient.
+
+```clojure
+{:agenda {:reminder-delivery
+          {:engineer {:enabled true :comm "phone" :to "+12025550123"}}}}
+```
+
+This is a separate opt-in from goal reviews. It allows sending the
+**reminder text** to that destination. Use it only on a personal
+installation where the crew and channel are trusted. The operator and
+anyone with access to the journal or session can read that text.
+The crew determines intent and wording. The host verifies the direct
+requester, current route, comm policy, time and revision. A named Lido
+restriction prevents direct delivery.
+
+- For iMessage use the exact direct email handle or international
+  phone number. The slot's transport settings apply, including possible
+  SMS charges. Google Chat requires an authenticated direct message
+  with the matching email address. Group and forwarded turns are excluded.
+- Only a matching direct conversation can schedule, list, move or cancel
+  these reminders with `agenda__reminder`. The model cannot choose a
+  recipient. Removing the route or changing the destination prevents
+  delivery to the new address. Restoring the original route can release
+  overdue reminders. Cancel unwanted reminders before disabling the route.
+- Ask for clarification when the date or time zone is ambiguous. Use
+  `schedule` with a single line of up to 512 characters and a future
+  timestamp with an explicit offset. Optional `useful-until` must be
+  later. The tool returns a saved commitment with its ID and revision.
+
+```json
+{"op":"schedule","what":"Return the keys","at":"2030-05-14T12:00:00-05:00","useful-until":"2030-05-14T15:00:00-05:00"}
+```
+
+Use `{"op":"list"}` in a later direct conversation. Pass the exact ID and
+current revision with `cancel` or with `reschedule` and a new `at`.
+The latter preserves expiry unless the recipient agrees to a new one.
+A successful save records the commitment and clock together. Ordinary
+`agenda__record` entries remain unscheduled. The local operator can
+inspect open entries with `isaac agenda list engineer` and changes with
+`isaac agenda history engineer <id>`. The capture receipts command
+covers ordinary captures only.
+
+The daemon checks every minute. It sends due reminders on the first
+eligible check, including after downtime, and closes expired ones
+without sending. Each reminder runs once, independently of the daily
+goal review limit. Delivery uses no model call and executes no work.
+A comm acknowledgment closes the commitment as kept. It cannot confirm
+a person read it. An in-flight or uncertain delivery appears as
+`:delivery :unknown`. Automatic retries and changes stop. Inspect the
+comm before using the host reconciliation API described below.
+
 ## Enable capture
 
 Load `:isaac.agenda` alongside its pinned Isaac Agent dependency. Earlier

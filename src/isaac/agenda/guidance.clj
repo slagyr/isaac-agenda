@@ -26,3 +26,11 @@
 
 (defn manage [_]
   {:text manage-text :requires-tool "agenda__manage"})
+
+(def ^:private reminder-text
+  (-> (io/resource "isaac/agenda/system-prompt/agenda-reminder.md")
+      (slurp :encoding "UTF-8")
+      str/trim-newline))
+
+(defn reminder [_]
+  {:text reminder-text :requires-tool "agenda__reminder"})

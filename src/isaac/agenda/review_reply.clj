@@ -9,7 +9,7 @@
 (def hint
   "Possible reply to a direct goal review. If relevant, inspect with agenda__manage op review. Clarify ambiguous replies. No permission to start or change work.")
 
-(defn- direct-imessage? [{:keys [handle chat-guid]} target]
+(defn direct-imessage? [{:keys [handle chat-guid]} target]
   (and (= handle target)
        (or (= target chat-guid)
            (some #(= (str % ";-;" target) chat-guid) ["any" "iMessage" "SMS"]))))

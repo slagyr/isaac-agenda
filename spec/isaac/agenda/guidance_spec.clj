@@ -12,6 +12,14 @@
              (system/compose (fixture/inputs {:allow allow} replacement)))))
 
 (describe "Agenda capture guidance"
+  (it "teaches one-time scheduling only when the reminder tool is available"
+    (let [sections (fn [allow]
+                     (nexus/-with-nexus {:root "/ship" :fs (fs/mem-fs)}
+                       (filterv #(= :agenda-reminder (:id %))
+                                (system/compose (fixture/inputs {:allow allow} nil)))))]
+      (should= [] (sections [:agenda/record]))
+      (should-contain "agenda__reminder" (:text (first (sections [:agenda/reminder]))))))
+
   (it "only suggests looking up goals when management is granted"
     (let [sections (fn [allow]
                      (nexus/-with-nexus {:root "/ship" :fs (fs/mem-fs)}

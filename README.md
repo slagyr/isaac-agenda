@@ -25,6 +25,10 @@ Outbound reminders are off by default. With goal awareness enabled, the crew
 can [recognize a direct reply](resources/isaac/agenda/handbook.md#reply-to-a-review)
 for 24 hours after a confirmed reminder.
 
+[One-time personal reminders](resources/isaac/agenda/handbook.md#one-time-personal-reminders)
+have a separate opt-in. A direct requester can schedule, list, move or
+cancel reminders. The daemon delivers the requested text without a model call.
+
 ## Connecting the host
 
 [Owner handoffs](resources/isaac/agenda/handbook.md#owner-handoffs) require

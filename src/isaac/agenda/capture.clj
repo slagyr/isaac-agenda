@@ -36,12 +36,19 @@
 (defn effective [state original]
   (merge (assoc original :revision 1) (get state [:promise (:id original)])))
 
+(defn reminders [state]
+  (keep (fn [[[kind] base]] (when (= :reminder kind) base)) state))
+
+(defn uncertain? [state id]
+  (#{:started :unknown} (get-in state [[:delivery id] :state])))
+
 (defn open-promises [filesystem root crew]
   (turns/with-turn-lock root
     (fn []
       (let [state (journal/snapshot (journal/events filesystem root crew))]
-        (->> (originals filesystem root crew)
-             (map #(effective state %))
+        (->> (concat (originals filesystem root crew) (reminders state))
+             (map #(cond-> (effective state %)
+                     (uncertain? state (:id %)) (assoc :delivery :unknown)))
              (filterv #(= :open (:state %))))))))
 
 (defn- text-field [limit]
