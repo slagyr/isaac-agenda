@@ -4,13 +4,14 @@
     [isaac.agenda.capture :as capture]
     [isaac.agenda.commitments :as commitments]
     [isaac.agenda.goals :as goals]
+    [isaac.agenda.reviews :as reviews]
     [isaac.foundation.cli.api :as cli]
     [isaac.foundation.config.root :as root]
     [isaac.foundation.fs :as fs]
     [isaac.foundation.nexus :as nexus]))
 
 (def ^:private usage
-  "Usage: isaac agenda list <crew> | receipts <crew> <turn> | history <crew> <id> | close <crew> < command.edn | goals <crew> | goal <crew> < command.edn")
+  "Usage: isaac agenda list <crew> | receipts <crew> <turn> | history <crew> <id> | close <crew> < command.edn | goals <crew> | reviews <crew> | goal <crew> < command.edn")
 
 (defn- read-command []
   (let [reader (java.io.PushbackReader. *in*)
@@ -27,6 +28,7 @@
               ["receipts" 3] #(capture/receipts (fs/instance) (root/default-root opts) crew turn)
               ["history" 3] #(commitments/history crew turn)
               ["close" 2] #(commitments/edit! crew (read-command) {:now (str (java.time.Instant/now))})
+              ["reviews" 2] #(reviews/outstanding crew)
               ["goals" 2] #(goals/list-goals crew)
               ["goal" 2] #(goals/submit! crew (read-command))
               nil)]

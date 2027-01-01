@@ -15,6 +15,9 @@ tool policy and limitations.
 
 Enable [goal awareness](resources/isaac/agenda/handbook.md#recognize-relevant-goals)
 for a brief reminder when a conversation mentions an open goal.
+[Review reminders](resources/isaac/agenda/handbook.md#review-waiting-goals)
+can also bring up a due plan on the next eligible turn. Inspect outstanding
+reviews locally with `isaac agenda reviews <crew>`.
 
 ## Connecting the host
 

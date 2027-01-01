@@ -246,6 +246,47 @@ condition will not fit, the note is omitted. Paused or closed plans,
 handoffs, promises and findings are excluded. If a topic uses different
 wording or there is no clear match, use `agenda__manage` to check directly.
 
+### Review waiting goals
+
+If you would like a check-in when a goal reaches its review date, opt in
+for that crew member and choose where it may appear. For example, to use
+Lido on a personal installation, merge these settings into the crew file.
+
+```clojure
+{:agenda {:crew-goals true
+          :goal-awareness true
+          :goal-reviews {:lido true}}}
+```
+
+Add `:cli true` inside `:goal-reviews` to include local prompt turns,
+including scripted prompts. Both switches default to off. The same crew
+access and management tool checks as goal awareness apply. All users of
+the enabled surface share these reminders. Choose a surface where the
+crew can safely bring up unrelated work.
+
+On a normal message at or after the review instant, the earliest due
+open standalone goal can appear in the request even if the user asks
+about something else. A matching topic takes priority. Ties in topic
+matching stay silent. The review time registered for the current revision
+takes precedence over the plan's date. The note includes the full wait
+condition and must fit in 512 characters. A review starts no job or timer,
+sends no message and makes no extra model call. The note consumes input
+tokens within the current request.
+
+Agenda records the offer in its journal when preparing the request.
+A retry of that turn can reuse it. Other turns skip that goal for the
+same review instant, including after restart. An offer does not prove
+that the provider received it or that the crew mentioned it. A timeout
+or a failed request can leave a reminder unseen.
+
+Run `isaac agenda reviews engineer` locally to see all due standalone
+plans, including ones already offered or too long for a note. This
+read-only list includes the effective review time, `:offered-at` and
+`:fits?`. It works with reminders disabled. A change to the wait alone
+does not reset a reminder. Agree on a new review date and revise
+`:review-at` for a later check-in. Pausing or closing removes the goal
+from this list.
+
 ### Local operator commands
 
 Run `isaac agenda goals engineer` on the host to see private plans, their

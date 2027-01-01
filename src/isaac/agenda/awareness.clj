@@ -1,9 +1,9 @@
 (ns isaac.agenda.awareness
-  "Optional, read-only recall of one standalone goal in a direct conversation."
+  "Offer at most one topical goal or due review during a conversation."
   (:require [clojure.set :as set]
             [clojure.string :as str]
             [isaac.agenda.goals :as goals]
-            [isaac.agenda.manage :as manage]
+            [isaac.agenda.reviews :as reviews]
             [isaac.agenda.policy :as policy]
             [isaac.agent.turn.store :as turns]
             [isaac.foundation.config.loader :as loader]
@@ -33,30 +33,38 @@
     (into #{} (comp (filter #(>= (count %) 4)) (map singular) (remove common))
           (re-seq #"[\p{L}\p{N}]+" (str/lower-case text)))))
 
-(defn- strongest [crew topic]
-  (let [matches (for [work (goals/list-goals crew)
-                      :when (and (= :open (:state work)) (manage/standalone? crew work))
+(defn- strongest [plans topic]
+  (let [matches (for [work plans
                       :let [score (count (set/intersection topic (terms (:outcome work))))]
                       :when (pos? score)]
                   [score work])
         [[best work] [runner-up]] (sort-by first > matches)]
-    (when (and best (not= best runner-up)) work)))
+    (when best (if (= best runner-up) ::ambiguous work))))
 
 (defn- reminder [{:keys [outcome wake]}]
   (let [text (str "Open crew goal — " outcome "\nWait condition — " wake)]
     (when (<= (count text) 512) text)))
 
-(defn- lookup [root crew host]
-  (let [turn (goals/check-turn! (fs/instance) root crew host)]
-    (when (direct? turn)
-      (let [topic (terms (:input turn))]
-        (when (seq topic)
-          (some-> (strongest crew topic) reminder))))))
+(defn- select-note [crew request-id topic review?]
+  (let [plans (reviews/open-plans crew)
+        match (when (seq topic) (strongest plans topic))]
+    (when (not= ::ambiguous match)
+      (or (when (and review? (seq plans))
+            (reviews/offer! crew request-id (if match [match] plans)))
+          (some-> match reminder)))))
+
+(defn- lookup [root crew host channels]
+  (let [{:keys [input origin] :as turn} (goals/check-turn! (fs/instance) root crew host)]
+    (when (and (direct? turn) (string? input) (not (str/blank? input)))
+      (let [topic (terms input)
+            review? (and (#{:cli :lido} (:kind origin)) (true? (get channels (:kind origin))))]
+        (when (or review? (seq topic))
+          (select-note crew (:request-id host) topic review?))))))
 
 (defn note [{:keys [crew] :as host}]
   (try
-    (let [{:keys [crew-goals goal-awareness lido-owner]} (policy/goal-access crew)]
+    (let [{:keys [crew-goals goal-awareness lido-owner goal-reviews]} (policy/goal-access crew)]
       (when (and (true? crew-goals) (true? goal-awareness) (nil? lido-owner))
         (let [root (loader/root)]
-          (turns/with-turn-lock root #(lookup root crew host)))))
+          (turns/with-turn-lock root #(lookup root crew host goal-reviews)))))
     (catch Exception _ nil)))

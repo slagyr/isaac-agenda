@@ -6,7 +6,7 @@
   (get-in (loader/snapshot "Agenda operator policy") [:crew crew :agenda]))
 
 (defn goal-access [crew]
-  (select-keys (settings crew) [:crew-goals :lido-owner :goal-awareness]))
+  (select-keys (settings crew) [:crew-goals :lido-owner :goal-awareness :goal-reviews]))
 
 (defn owner-contact [crew] (:owner-contact (settings crew)))
 

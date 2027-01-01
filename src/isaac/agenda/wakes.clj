@@ -42,9 +42,13 @@
 (defn- blocked? [crew id]
   (some #(and (some #{id} (:commitments %)) (not= :verified (:state %))) (goals/list-goals crew)))
 
+(defn review-at [state {:keys [id revision] :as entry}]
+  (let [wake (state [:wake id])]
+    (if (= revision (:revision wake)) (:review-at wake) (:review-at entry))))
+
 (defn- inspect [crew state entry host now]
   (let [{:keys [id revision trigger-at due-at useful-until]} entry
-        {:keys [source at signaled review-at] :as wake} (state [:wake id])
+        {:keys [source at signaled] :as wake} (state [:wake id])
         delivery (state [:delivery id])
         valid? (= revision (:revision wake))
         status (cond
@@ -62,7 +66,7 @@
      :overdue? (boolean (and (= :open (:state entry)) due-at
                              (.isAfter (Instant/parse now) (Instant/parse due-at))))
      :review? (boolean (and (= :open (:state entry))
-                            (c/reached? now (if valid? review-at (:review-at entry)))))}))
+                            (c/reached? now (review-at state entry))))}))
 
 (defn status [crew id host]
   (j/change! crew (fn [state] [nil (inspect crew state (target crew state id) host ((:now host)))])))
