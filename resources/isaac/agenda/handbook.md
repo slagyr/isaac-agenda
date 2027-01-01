@@ -243,3 +243,24 @@ operation. For requested work the host authenticates the original requester
 and supplies allowed pairs in `:requested`, e.g. `#{["beacon" :read]}`.
 Never pass model claims through as policy. Pausing blocks initiative.
 The host still checks approval and budget before acting.
+
+## Proactive spending
+
+Only a trusted host admits an independent goal with `budget/open!`.
+Use `discover!` for follow-up goals. Never expose account allocation to
+the model. For every attempt, retry and helper call use `execute!` under
+the original crew. Provide `:now` and `:policy` functions. Policy supplies
+a crew-wide UTC `:daily` token limit and each interest grant supplies
+`:limit`, `:effects` and an explicit `:approval` set of effects requiring
+an exact request in the operator's `:approved` set.
+
+Bind goal, revision, resource scope, effect and a stable operation ID
+identifying all arguments. For `:model`, bound uncached `:input`, additional
+`:cached` input and maximum `:output`. Include system text, tools, hidden
+generation and all provider overhead. Reject unbounded calls. Charge their
+sum up front, without refunds. The adapter must enforce these bounds,
+disable hidden retries, and return inclusive `:tokens` and an optional
+short `:finding`. For other operations require `:done? true`. A recorded
+success blocks replay of the same effect. Pending or uncertain operations
+freeze the account for operator inspection. An interrupted operation may
+have happened even if its result was lost.
