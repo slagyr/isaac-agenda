@@ -18,8 +18,10 @@
     {:type :map :schema
      {:agenda
       {:type :map :schema
-       {:lido-owner {:type :string
-                     :description "Named HTTP token principal allowed to manage its own goals in Lido. Replies are visible to Lido viewers. Omit to disable."}
+       {:crew-goals {:type :boolean
+                     :description "Allow the crew member to manage its standalone goals across conversations with the manage tool. All senders share this context."}
+        :lido-owner {:type :string
+                     :description "Restrict management to this named Lido token principal and its originating goals. Overrides crew-goals."}
         :owner-contact {:type :string
                         :description "Contact ID authorized to manage handoffs in verified direct conversations. Omit to disable."}
         :daily {:type :int :validations [:positive?]}

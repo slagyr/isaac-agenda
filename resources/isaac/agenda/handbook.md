@@ -162,30 +162,36 @@ A review date says when to reconsider a stalled goal. Neither schedules a
 turn. Opening a goal or adding a prerequisite grants no permission, funds
 or access to another crew member's records.
 
-### Manage goals in Lido
+### Manage crew goals
 
-Enable this only where the owner accepts that other Lido viewers can see
-ordinary replies. The tool limits who can request a goal. That protection
-does not extend to the transcript, recall, shell or filesystem. Keep
-Lido and Episodes up to date with the Agenda tool filters.
-
-For a crew member serving the named HTTP token principal `captain`, merge
-the following settings into the crew configuration. Use the principal
-name, never its token. Use a dedicated login and avoid reassigning its
-name to another person.
+A crew member can create goals during any conversation with the
+`:agenda/goal` grant. No account, Contacts entry or particular comm is
+required. To also let the crew member look up and maintain those goals
+across conversations, merge these settings into the crew configuration.
 
 ```clojure
-{:agenda {:lido-owner "captain"}
+{:agenda {:crew-goals true}
  :tools {:allow [:agenda/goal :agenda/manage]}}
 ```
 
-The management grant is separate from creation. Omit `:lido-owner` to
-disable management. The tool requires a direct Lido turn from that named
-token login. It checks both the current turn and the original request.
-The same person can use a fresh Lido conversation with the same crew member.
-A display name, an identity-provider login, delegation or a message from
-another comm cannot substitute for that login. Deleting the original turn
-also removes access through this tool. Existing plans need no migration.
+The crew member can return to a goal when speaking with another person
+or after the original conversation has gone away. Existing standalone
+goals created through the tool work without migration. Each call checks
+the current turn, session and crew. No other crew member's goals are
+included.
+
+Enable this where all conversations with the crew member can share a
+single set of goals. The model can access the same plans during any
+eligible turn. Guidance asks it to consider the audience and authority
+before sharing information or changing a plan. This does not enforce
+separation between users. Lido and Episodes can hide tool activity while
+ordinary replies, transcripts and recall may still contain goal details.
+
+An optional `:lido-owner` restriction takes precedence over `:crew-goals`.
+It limits access to a named HTTP token principal in Lido and checks the
+original turn for that same principal. Use a dedicated principal name,
+never a token. Omitting both settings disables management. To disable it
+regardless of settings, remove the management tool grant.
 
 Ask “What goals are you working on for me?” to look up active plans. A
 lookup neither starts the work nor adds the goal to every prompt. The
@@ -284,7 +290,7 @@ checks the running turn and original saved attribution. Display names,
 delegation, shared spaces and missing identity data cannot authorize reads.
 
 This general selection is available to host code only. The handoff tool
-shows only explicit reports. The separately granted Lido tool manages
+shows only explicit reports. The separately granted management tool maintains
 standalone plans. The local operator commands retain their
 existing access. Lido omits Agenda tool activity from live and replayed tool
 rows. Episodes omits Agenda tool markers from newly distilled text. These

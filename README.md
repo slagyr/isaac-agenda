@@ -8,7 +8,7 @@ comm and model adapters. None starts automatically.
 
 Inspect plans with `isaac agenda goals <crew>`. See [private goals](resources/isaac/agenda/handbook.md#private-goals)
 for a worked correction and verification example. To manage standalone goals
-across conversations, review the [Lido access and visibility requirements](resources/isaac/agenda/handbook.md#manage-goals-in-lido).
+across conversations, review the [crew settings and visibility limits](resources/isaac/agenda/handbook.md#manage-crew-goals).
 Verify saved promises locally with `isaac agenda receipts <crew> <turn>`.
 See the [handbook](resources/isaac/agenda/handbook.md) for operator commands,
 tool policy and limitations.

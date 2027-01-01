@@ -40,7 +40,7 @@
       #(->> (load-goals (fs/instance) dir crew)
             :goals vals (sort-by (comp :number first :history)) vec))))
 
-(defn- check-turn! [filesystem root crew {:keys [request-id session-key]}]
+(defn check-turn! [filesystem root crew {:keys [request-id session-key]}]
   (let [turn (turns/read-turn (turns/file-store filesystem root) (capture/segment! request-id))]
     (when-not (and (= request-id (:id turn)) (= :running (:state turn))
                    (or (nil? (:crew turn)) (= crew (:crew turn)))
@@ -108,7 +108,7 @@
       {:result (:id goal)})))
 
 (defn goal-tool [_]
-  {:description "Record a private goal for work you take on across turns. No promise, scheduling, spending or authority is created. Returns the goal ID."
+  {:description "Record a goal you take on as a crew member across turns, with or without a requester or account. No promise, scheduling, spending or authority is created. Returns the goal ID."
    :log-arguments? false
    :context #{:caller-crew :session-key :request-id}
    :parameters {:type "object" :additionalProperties false :properties plan-fields

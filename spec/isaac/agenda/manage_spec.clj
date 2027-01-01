@@ -86,3 +86,40 @@
       (should-not-contain ":evidence" (pr-str page))
       (doseq [bad [{:offset -1} {:closed "yes"} {:id (first ids)}]]
         (should (:isError (f/raw host (assoc bad :op "list"))))))))
+
+(describe "Crew goals across comms"
+  (around [it] (f/fresh (fs/mem-fs) it))
+
+  (it "keeps existing goals even when the originating turn is gone"
+    (let [origin (f/open! "old" :mate)
+          id (f/create! origin f/plan)
+          host (f/unidentified! "next")]
+      (fs/delete (fs/instance) "/ship/turns/old.edn")
+      (f/crew-mode!)
+      (should= [id] (mapv :id (:goals (f/call! host {:op "list"}))))
+      (should= :paused (:state (f/call! host {:op "pause" :id id :revision 1 :decision "Hold"})))
+      (should (:isError (f/raw host {:op "cancel" :id id :revision 1 :decision "Stale"})))
+      (f/configure! {:crew-goals false})
+      (should (:isError (f/raw host {:op "list"})))))
+
+  (it "still needs a matching active turn and the actual crew's tool grant"
+    (f/crew-mode!)
+    (let [host (f/unidentified! "now")
+          id (f/create! host f/plan)
+          cmd {:op "show" :id id}]
+      (should= id (:id (f/call! host cmd)))
+      (should (:isError (registry/execute "agenda__manage" cmd #{"agenda__goal"} nil nil {:host-context host})))
+      (doseq [change [{:caller-crew "lookout"} {:session-key "elsewhere"} {:request-id "absent"}]]
+        (should (:isError (f/raw (merge host change) {:op "list"}))))
+      (turns/update-turn! (f/store) "now" {:state :finished})
+      (should (:isError (f/raw host cmd)))))
+
+  (it "does not override an operator's existing login restriction or expose operator plans"
+    (let [host (f/unidentified! "now")
+          local (:id (goals/submit! "engineer" (assoc f/plan :op :create)))]
+      (f/create! host f/plan)
+      (f/configure! {:crew-goals true :lido-owner "captain"})
+      (should (:isError (f/raw host {:op "list"})))
+      (f/crew-mode!)
+      (should (:isError (f/raw host {:op "show" :id local})))
+      (should= 1 (count (:goals (f/call! host {:op "list"})))))))

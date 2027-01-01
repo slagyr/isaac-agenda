@@ -1,5 +1,5 @@
 (ns isaac.agenda.manage
-  "On-demand access to the operator's own standalone plans from named Lido turns."
+  "On-demand access to standalone crew goals, with optional named Lido restrictions."
   (:require [clojure.string :as str]
             [isaac.agenda.goal :as goal]
             [isaac.agenda.goals :as goals]
@@ -21,12 +21,28 @@
            (= {:kind :http :id principal} (:from turn))
            (nil? (:for turn)) (nil? (:parent turn))))))
 
+(defn- access! [crew host]
+  (let [{:keys [lido-owner crew-goals]} (policy/goal-access crew)
+        disk (fs/instance)
+        root (loader/root)]
+    ;; An existing named restriction always takes precedence over a broader grant.
+    (if (some? lido-owner)
+      (let [context {:crew crew :principal (keyword (j/segment! lido-owner))
+                     :store (turns/file-store disk root)}]
+        (require! (owner-turn? context (:request-id host) (:session-key host) true))
+        context)
+      (do
+        (require! (true? crew-goals))
+        (goals/check-turn! disk root crew host)
+        {:crew crew}))))
+
 (defn- visible? [context work]
   (let [{:keys [turn session]} (first (:history work))]
     (and (= (:crew context) (:owner work))
          (not (:handoff work)) (empty? (:commitments work))
          (empty? (:needs work)) (empty? (:inputs work))
-         (owner-turn? context turn session false))))
+         (some? turn)
+         (or (nil? (:principal context)) (owner-turn? context turn session false)))))
 
 (defn- summary [work]
   (select-keys work [:id :revision :state :outcome :wake :review-at]))
@@ -67,15 +83,12 @@
   (let [crew (j/segment! (get args "caller_crew"))
         host {:request-id (get args "request_id") :session-key (get args "session_key")}
         fields (dissoc args "caller_crew" "request_id" "session_key")
-        {:keys [op id] :as params} (update-keys fields keyword)
-        owner (j/segment! (policy/lido-owner crew))
-        context {:crew crew :principal (keyword owner)
-                 :store (turns/file-store (fs/instance) (loader/root))}]
+        {:keys [op id] :as params} (update-keys fields keyword)]
     (require! (= (count fields) (count params)))
     (turns/with-turn-lock (loader/root)
       (fn []
-        (require! (owner-turn? context (:request-id host) (:session-key host) true))
-        (let [works (goals/list-goals crew)]
+        (let [context (access! crew host)
+              works (goals/list-goals crew)]
           (if (= "list" op)
             (page context works params)
             (let [work (some #(when (= id (:id %)) %) works)]
@@ -86,7 +99,7 @@
 
 (defn tool [_]
   (let [text {:type "string" :minLength 1 :maxLength 4096}]
-    {:description (str "Manage your Lido owner's standalone goals. list returns active goals, closed=true selects closed ones. "
+    {:description (str "Manage your own standalone crew goals across conversations. list returns active goals, closed=true selects closed ones. "
                        "show by id for criteria and progress. Changes require id and current revision. "
                        "revise changed plan fields with decision. pause, resume or cancel with decision. "
                        "evidence requires an exact criterion and finding. verify only after all checks pass.")
