@@ -74,16 +74,59 @@
        (= (:session entry) (:session turn))
        (= (:recipient entry) (beneficiary turn))))
 
+(defn- present? [s]
+  (and (string? s) (not (str/blank? s))))
+
+(defn- direct-contact [{:keys [origin from] :as turn}]
+  ;; A resolved name or an inherited beneficiary alone does not prove who is listening.
+  (when (and (= :gchat (:kind origin)) (true? (:dm? origin))
+             (nil? (:parent origin)) (present? (:space origin))
+             (= :contact (:kind from)) (true? (:authenticated from))
+             (= :gchat (:comm from)) (present? (:handle from))
+             (= (:handle from) (:user origin))
+             (present? (:id from))
+             (or (nil? (:for turn))
+                 (let [identity-keys [:kind :id :authenticated :comm :handle]]
+                   (= (select-keys from identity-keys) (select-keys (:for turn) identity-keys)))))
+    (beneficiary turn)))
+
+(defn- verified? [store entry]
+  (and (= (:id entry) (entry-id entry))
+       (inputs (select-keys entry [:what :when]))
+       (matching-turn? entry (turns/read-turn store (segment! (:turn entry))))))
+
+(defn for-turn
+  "Host-only selection for one running turn. Pass Agent's trusted context, never tool arguments.
+   No automatic disclosure to a session, the model or a delivery channel."
+  [filesystem root {:keys [caller-crew session-key request-id]}]
+  (try
+    (segment! caller-crew)
+    (segment! request-id)
+    (if (and (present? root) (present? session-key))
+      (turns/with-turn-lock root
+        (fn []
+          (let [store (turns/file-store filesystem root)
+                turn (turns/read-turn store request-id)
+                party (direct-contact turn)]
+            (if (and party (= request-id (:id turn)) (= session-key (:session turn))
+                     (= :running (:state turn))
+                     (or (nil? (:crew turn)) (= caller-crew (:crew turn))))
+              (->> (open-promises filesystem root caller-crew)
+                   (filter #(= party (:recipient %)))
+                   (filter #(verified? store %))
+                   (mapv #(select-keys % [:what :when])))
+              []))))
+      [])
+    (catch Exception _ [])))
+
 (defn receipts [filesystem root crew turn-id]
   (segment! turn-id)
   (turns/with-turn-lock root
     (fn []
-      (let [turn (turns/read-turn (turns/file-store filesystem root) turn-id)
+      (let [store (turns/file-store filesystem root)
             entries (filter #(= turn-id (:turn %)) (open-promises filesystem root crew))]
         (mapv (fn [entry]
-                (when-not (and (matching-turn? entry turn)
-                               (= (:id entry) (entry-id entry))
-                               (inputs (select-keys entry [:what :when])))
+                (when-not (verified? store entry)
                   (throw (ex-info "Cannot verify Agenda receipt" {})))
                 (receipt entry))
               entries)))))

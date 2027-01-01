@@ -81,6 +81,21 @@ The command prints an EDN vector of open commitments for that crew member.
 An empty list prints `[]`. No read tool or automatic disclosure to another
 conversation is provided.
 
+## Private context
+
+A host can select a contact's open actions and triggers across sessions.
+The first supported audience is an authenticated Google Chat direct message
+from the contact, with a matching sender handle and beneficiary. The host
+checks the running turn and original saved attribution. Display names,
+delegation, shared spaces and missing identity data cannot authorize reads.
+
+This selection is available to host code only. Agenda adds no model read
+tool or automatic prompt content. The local operator commands retain their
+existing access. Lido omits Agenda tool activity from live and replayed tool
+rows. Episodes omits Agenda tool markers from newly distilled text. These
+filters cannot remove promises repeated in ordinary conversation, older
+recall data or the original transcript.
+
 ## Attribution and privacy
 
 Agent supplies the crew, session and turn. Agenda requires a matching stored
