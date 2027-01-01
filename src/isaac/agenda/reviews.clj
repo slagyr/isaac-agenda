@@ -11,7 +11,7 @@
 (defn open-plans [crew]
   (filterv #(and (= :open (:state %)) (manage/standalone? crew %)) (goals/list-goals crew)))
 
-(defn- due [state plans now]
+(defn due [state plans now]
   (sort-by :at
     (for [plan plans
           :let [at (Instant/parse (wakes/review-at state plan))
@@ -29,8 +29,9 @@
   (journal/change! crew
     (fn [state]
       [nil (mapv (fn [{:keys [plan at offer] :as review}]
-                   (assoc (select-keys plan [:id :revision :outcome :wake])
-                          :review-at (str at) :offered-at (:at offer) :fits? (boolean (text review))))
+                   (cond-> (assoc (select-keys plan [:id :revision :outcome :wake])
+                                  :review-at (str at) :offered-at (:at offer) :fits? (boolean (text review)))
+                     (:delivery offer) (assoc :delivery (:delivery offer))))
                  (due state (open-plans crew) (Instant/now *clock*)))])))
 
 (defn- prior-key [state request-id]

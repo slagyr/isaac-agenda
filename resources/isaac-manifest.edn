@@ -13,8 +13,21 @@
                      :agenda/record {:factory isaac.agenda.capture/record-tool}
                      :agenda/goal {:factory isaac.agenda.goals/goal-tool}
                      :agenda/handoff {:factory isaac.agenda.handoff/tool}}
+ :isaac.config/component
+ {:agenda {:path [:agenda] :factory isaac.agenda.review-service/make}}
  :isaac.config/schema
- {:crew
+ {:agenda
+  {:schema
+   {:type :map :schema
+    {:review-delivery
+     {:type :map :key-spec {:type :id}
+      :description "Optional direct review reminders by crew. Off unless enabled. At most one attempt per 24 hours."
+      :value-spec {:type :map :schema
+                   {:enabled {:type :boolean}
+                    :comm {:type :id :description "Installed direct messaging slot."}
+                    :to {:type :string :description "One international phone number for iMessage or email for Google Chat."}
+                    :include-outcome {:type :boolean :description "Allow a short goal outcome in the reminder."}}}}}}}
+  :crew
   {:schema
    {:type :map :value-spec
     {:type :map :schema

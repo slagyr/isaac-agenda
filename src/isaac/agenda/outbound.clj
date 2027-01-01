@@ -1,0 +1,86 @@
+(ns isaac.agenda.outbound
+  "One direct check-in per crew in a rolling day. Do not retry an uncertain send."
+  (:require [isaac.agenda.journal :as journal]
+            [isaac.agenda.reviews :as reviews]
+            [isaac.agent.comm.allow :as allow]
+            [isaac.agent.comm.protocol :as comm]
+            [isaac.agent.comm.registry :as registry]
+            [isaac.foundation.config.loader :as loader])
+  (:import (java.time Instant)))
+
+(defn- destination [kind to]
+  (when (string? to)
+    (case kind
+      "imessage" (when (re-matches #"\+[1-9][0-9]{7,14}" to) {:imessage/target to})
+      "gchat" (when (re-matches #"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}" to) {:gchat/to to})
+      nil)))
+
+(defn routes [slice]
+  ;; Nested configuration maps may carry keyword or string crew keys.
+  ;; Never pick a destination when both spellings name the same crew.
+  (reduce-kv (fn [routes id route]
+               (let [crew (if (keyword? id) (name id) id)]
+                 (assoc routes crew (when-not (contains? routes crew) route))))
+             {} (:review-delivery slice)))
+
+(defn- route [crew]
+  (let [config (loader/snapshot "Agenda direct review")
+        {:keys [enabled comm to include-outcome]} (get (routes (:agenda config)) crew)
+        {:keys [crew-goals lido-owner]} (get-in config [:crew crew :agenda])
+        slot (get-in config [:comms comm])
+        target (destination (or (:type slot) comm) to)
+        record (merge {:comm comm :crew crew :target to} target)]
+    (when (and (true? enabled) (true? crew-goals) (nil? lido-owner)
+               (string? comm) (map? slot) target
+               (or (nil? (:crew slot)) (= crew (:crew slot)))
+               (allow/allowed? slot record))
+      (when-let [channel (registry/comm-for comm)]
+        {:channel channel :record record :include? (true? include-outcome)}))))
+
+(defn- message [crew plan include?]
+  (let [outcome (:outcome plan)
+        subject (if (and include? (<= (count outcome) 160)
+                         (not (re-find #"[\p{C}\p{Zl}\p{Zp}]" outcome)))
+                  (str "“" outcome "”")
+                  "a waiting goal")]
+    (str crew " here. It's time to review " subject ". Should we revisit it or set another review date?")))
+
+(defn- recent? [state now]
+  (some (fn [[[kind] {:keys [delivery at]}]]
+          (and (= :review kind) delivery (.isAfter (Instant/parse at) (.minusSeconds now 86400))))
+        state))
+
+(defn- claim! [crew clock expected]
+  (journal/change! crew
+    (fn [state]
+      (let [now (clock)]
+        (when (and (not (recent? state now)) (= expected (route crew)))
+          (when-let [{:keys [key plan]} (first (remove :offer (reviews/due state (reviews/open-plans crew) now)))]
+            (let [marker {:at (str now) :delivery :unknown :attempt (str (random-uuid))}]
+              [{key marker} {:key key :marker marker :plan plan}])))))))
+
+(defn- current? [crew clock expected {:keys [key marker plan]}]
+  (journal/change! crew
+    (fn [state]
+      (let [current (some #(when (= (:id plan) (:id %)) %) (reviews/open-plans crew))
+            valid? (and (= (:revision plan) (:revision current))
+                        (= key (:key (first (reviews/due state [current] (clock)))))
+                        (= expected (route crew)))]
+        (when (= marker (state key))
+          [(when-not valid? {key nil}) valid?])))))
+
+(defn- confirm! [crew {:keys [key marker]}]
+  (journal/change! crew
+    (fn [state]
+      (when (= marker (state key))
+        [{key (assoc marker :delivery :sent)} :sent]))))
+
+(defn check! [crew clock]
+  (when-let [{:keys [channel record include?] :as expected} (route crew)]
+    (when-let [{:keys [marker plan] :as claim} (claim! crew clock expected)]
+      (let [out (assoc record :id (:attempt marker) :content (message crew plan include?))]
+        (when (current? crew clock expected claim)
+          ;; No I/O to the comm under the journal lock. A crash leaves :unknown.
+          (if (true? (:ok (try (comm/send! channel out) (catch Exception _ nil))))
+            (confirm! crew claim)
+            :unknown))))))

@@ -287,6 +287,63 @@ does not reset a reminder. Agree on a new review date and revise
 `:review-at` for a later check-in. Pausing or closing removes the goal
 from this list.
 
+### Send a direct review reminder
+
+A personal installation can send a check-in to a chosen recipient without
+waiting for a conversation. Delivery is off by default. Configure a route
+only with permission to contact that recipient about the crew's open goals.
+These messages are independent of the Lido and CLI reminder switches.
+
+For example, the Marigold engineer already uses a comm slot named
+`phone` with type `imessage`. Merge the following into the installation
+configuration. Replace the example number with an authorized direct
+recipient. The crew id belongs under `:review-delivery`.
+
+```clojure
+{:crew {:engineer {:agenda {:crew-goals true}}}
+ :agenda {:review-delivery
+          {:engineer {:enabled true
+                      :comm "phone"
+                      :to "+12025550123"}}}}
+```
+
+- Use one international phone number beginning with `+` for an iMessage
+  slot. The slot's transport policy applies, including possible SMS
+  fallback or carrier charges. For a Google Chat slot use one person's
+  email address, such as `captain@example.org`. Space and channel IDs
+  are unsupported.
+- Use a slot assigned to that crew or one with no crew assignment.
+  Its `:comm/allow-to` list still applies. Check that the installed comm
+  can receive replies if you intend to respond there. A named Lido
+  restriction prevents outbound reviews.
+- The default message names the crew and asks about a waiting goal.
+  Add `:include-outcome true` to the route only if every standalone goal
+  can be named on this surface. A single-line outcome of up to 160
+  characters can then appear. Wait conditions, evidence and history
+  stay out of the message.
+- Set `:enabled false` or remove the route to stop future checks.
+  A send already dispatched may still arrive.
+
+The daemon checks enabled crews once a minute using its shared scheduler.
+No additional model turn runs. Overdue plans are eligible on the first
+check after restart or activation, including overnight. The earliest
+unoffered review comes first. Each crew can attempt one outbound review
+in a rolling 24 hours. This limit includes uncertain sends. It does not
+limit ordinary replies or Lido check-ins about other goals.
+
+The first surface to reserve a goal's review instant wins. A prior
+conversational offer suppresses direct delivery even if the user never
+saw the offer. A missing comm or a denied destination leaves the review
+available. Once dispatch begins, Agenda makes no automatic retry for
+that instant, even on a timeout or restart.
+
+Run `isaac agenda reviews engineer` locally to inspect due reviews.
+A `:delivery` of `:sent` means the comm accepted the message. It does
+not confirm receipt by a person. An in-flight or unconfirmed attempt
+shows `:unknown`. Check the destination before arranging another
+review. Neither delivery nor an ambiguous reply authorizes work or
+changes the plan. Agree on a different review instant to check in again.
+
 ### Local operator commands
 
 Run `isaac agenda goals engineer` on the host to see private plans, their

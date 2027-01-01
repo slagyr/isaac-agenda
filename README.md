@@ -19,6 +19,10 @@ for a brief reminder when a conversation mentions an open goal.
 can also bring up a due plan on the next eligible turn. Inspect outstanding
 reviews locally with `isaac agenda reviews <crew>`.
 
+To initiate a check-in without a conversation, configure a
+[direct review reminder](resources/isaac/agenda/handbook.md#send-a-direct-review-reminder).
+Outbound reminders are off by default.
+
 ## Connecting the host
 
 [Owner handoffs](resources/isaac/agenda/handbook.md#owner-handoffs) require
