@@ -47,6 +47,21 @@
         (should= {} (journal/state "engineer"))
         (should-contain "Review due" (reviews/offer! "engineer" "first" (fixture/plans))))))
 
+  (it "requires one allowed email handle for an iMessage reminder"
+    (fixture/fresh
+      (fn [events]
+        (doseq [handle ["crew@example.org,pilot@example.org" "deck@example.org\n" "spaces/CREW" "a@b@c.net"]]
+          (fixture/install! (assoc fixture/route :to handle) (assoc fixture/slot :comm/allow-to [handle]))
+          (tick! fixture/at))
+        (let [route (assoc fixture/route :to "mate@example.org")]
+          (fixture/install! route fixture/slot)
+          (tick! fixture/at)
+          (should= [] @events)
+          (should= {} (journal/state "engineer"))
+          (fixture/install! route (assoc fixture/slot :comm/allow-to [(:to route)]))
+          (tick! fixture/at)
+          (should= [(:to route)] (mapv #(get-in % [:record :imessage/target]) @events))))))
+
   (it "sends to a direct Google Chat email only and includes the outcome only by opt-in"
     (fixture/fresh
       (fn [events]

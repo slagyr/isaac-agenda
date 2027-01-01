@@ -307,11 +307,12 @@ recipient. The crew id belongs under `:review-delivery`.
                       :to "+12025550123"}}}}
 ```
 
-- Use one international phone number beginning with `+` for an iMessage
-  slot. The slot's transport policy applies, including possible SMS
-  fallback or carrier charges. For a Google Chat slot use one person's
-  email address, such as `captain@example.org`. Space and channel IDs
-  are unsupported.
+- For iMessage, use one email handle or one international number
+  beginning with `+`. The slot's transport policy applies, including
+  possible SMS fallback or carrier charges for phone numbers. For
+  Google Chat, use one person's email address. Copy the exact handle
+  from the allowlist when one is configured. Space IDs, channel IDs
+  and recipient lists are unsupported.
 - Use a slot assigned to that crew or one with no crew assignment.
   Its `:comm/allow-to` list still applies. Check that the installed comm
   can receive replies if you intend to respond there. A named Lido

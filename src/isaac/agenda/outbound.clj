@@ -8,11 +8,15 @@
             [isaac.foundation.config.loader :as loader])
   (:import (java.time Instant)))
 
+(defn- email? [handle]
+  (re-matches #"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}" handle))
+
 (defn- destination [kind to]
   (when (string? to)
     (case kind
-      "imessage" (when (re-matches #"\+[1-9][0-9]{7,14}" to) {:imessage/target to})
-      "gchat" (when (re-matches #"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}" to) {:gchat/to to})
+      "imessage" (when (or (re-matches #"\+[1-9][0-9]{7,14}" to) (email? to))
+                   {:imessage/target to})
+      "gchat" (when (email? to) {:gchat/to to})
       nil)))
 
 (defn routes [slice]

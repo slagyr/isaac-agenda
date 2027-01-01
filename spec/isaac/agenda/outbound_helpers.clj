@@ -76,3 +76,24 @@
   (should= [] (g/get :events))
   (should= nil (:offered-at (first (g/get :due))))
   (should-contain "Review due" (g/get :repeat)))
+
+(defn email! []
+  (g/assoc! :route (assoc f/route :to "Captain+watch@example.org")))
+
+(defn email-due! []
+  (exercise!
+    (fn []
+      (let [route (g/get :route)]
+        (f/install! route (assoc f/slot :comm/allow-to [(:to route)]))
+        (cycle! f/at)
+        (cycle! (.plusSeconds f/at 90000))))))
+
+(defn email-delivered! []
+  (let [events (g/get :events)
+        record (:record (first events))]
+    (should= 1 (count events))
+    (should= "Captain+watch@example.org" (:imessage/target record))
+    (should= nil (:gchat/to record))
+    (should-contain "review" (:content record))
+    (should-not-contain "lighthouse" (pr-str record))
+    (unchanged!)))

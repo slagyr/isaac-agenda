@@ -12,3 +12,7 @@
 (defthen "the operator sees an uncertain delivery and no second send" isaac.agenda.outbound-helpers/uncertain!)
 (defwhen "the comm disallows the recipient before the inspection review" isaac.agenda.outbound-helpers/blocked!)
 (defthen "the comm receives no message and the review remains available" isaac.agenda.outbound-helpers/available!)
+
+(defgiven "the engineer's only allowed iMessage handle is an email" isaac.agenda.outbound-helpers/email!)
+(defwhen "a private review becomes due at that address" isaac.agenda.outbound-helpers/email-due!)
+(defthen "the iMessage comm receives a single generic check-in at the exact handle" isaac.agenda.outbound-helpers/email-delivered!)

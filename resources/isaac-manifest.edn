@@ -25,7 +25,7 @@
       :value-spec {:type :map :schema
                    {:enabled {:type :boolean}
                     :comm {:type :id :description "Installed direct messaging slot."}
-                    :to {:type :string :description "One international phone number for iMessage or email for Google Chat."}
+                    :to {:type :string :description "One email for iMessage or Google Chat, or an international number for iMessage."}
                     :include-outcome {:type :boolean :description "Allow a short goal outcome in the reminder."}}}}}}}
   :crew
   {:schema
