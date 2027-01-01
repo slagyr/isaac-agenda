@@ -1,8 +1,25 @@
-Feature: Synthetic audience policy review
+Feature: Select private promises for a verified requester
+  A host may select private context only for the authenticated contact in a direct conversation.
 
-  @wip
-  Scenario: Changing readers on one crew
-    Given two private contacts and a channel use one crew
-    When the synthetic reader switches from the first contact to the channel
-    Then only authorized shared material reaches ranking and rendering
-    And a delegate and an ordinary viewer cannot inherit operator access
+  Background:
+    Given the engineer has saved separate private promises for two contacts
+
+  Scenario: The same contact returns in a different session
+    When the host selects context for the returning contact
+    Then only that contact's own promise is selected
+
+  Scenario Outline: An unverified audience has the same view as an empty agenda
+    When the host selects context for "<audience>"
+    Then the selected context is empty and reveals no promise in the provider request
+
+    Examples:
+      | audience                 |
+      | a different contact      |
+      | a matching display name  |
+      | an unauthenticated party |
+      | a public space           |
+      | a delegated worker       |
+      | a mismatched beneficiary |
+      | a shared browser         |
+      | a missing turn           |
+      | an unknown audience      |
