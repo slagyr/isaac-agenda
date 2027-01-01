@@ -1,6 +1,5 @@
 Feature: Commitments change independently
 
-  @wip
   Scenario: Two promises fall due at four
     Given two different promises are due at four
     When the recipient corrects one promise and the host restarts

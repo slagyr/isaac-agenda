@@ -189,3 +189,21 @@ Each commitment is an EDN file under
 access to this state. Treat local CLI output as private. Agent omits this
 tool's model arguments from execution logs. The original turn, transcript
 and provider may still contain the promise.
+
+## Changing a promise
+
+Use `isaac agenda history <crew> <id>` for the original and subsequent
+revisions. Pass one EDN command such as `{:op :withdrawn :id "…" :revision 2}`
+on stdin to `isaac agenda close <crew>`. Other endings are `:kept`, `:missed`
+and `:expired` (only at or after the useful-until instant).
+
+Only a trusted host may call `commitments/edit!` with `:op :revise`. Supply
+the exact ID and revision plus agreed changes to `:what`, `:when`,
+`:trigger-at`, `:due-at` or `:useful-until`. Pass independent host context
+with `:agreement` equal to the consenting recipient, `:now`, `:zone` and
+optional source `:turn`. Verify consent to the specific terms first.
+Dates accept ISO instants or local times like `{:days 1 :time "16:00"}`.
+Ambiguous or nonexistent times require an explicit offset. A nil date clears it.
+These dates grant no scheduling authority. Protect the numbered files under
+`agenda/<crew>/journal` just like original captures. Receipts attest to
+the original write even after closure.

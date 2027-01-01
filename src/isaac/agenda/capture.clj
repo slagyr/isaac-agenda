@@ -4,16 +4,15 @@
     [c3kit.apron.schema :as schema]
     [clojure.edn :as edn]
     [clojure.string :as str]
+    [isaac.agenda.journal :as journal]
     [isaac.agent.turn.store :as turns]
     [isaac.foundation.config.loader :as loader]
     [isaac.foundation.fs :as fs])
   (:import (java.time Instant)
            (java.util UUID)))
 
-(defn segment! [s]
-  (when-not (and (string? s) (re-matches #"[A-Za-z0-9][-A-Za-z0-9_.]{0,127}" s))
-    (throw (ex-info "Invalid Agenda identifier" {})))
-  s)
+(def segment! journal/segment!)
+(def publish! journal/publish!)
 
 (defn- directory [root crew]
   (str root "/agenda/" (segment! crew) "/commitments"))
@@ -25,7 +24,7 @@
       (throw (ex-info "Agenda entry does not match its location" {})))
     record))
 
-(defn open-promises [filesystem root crew]
+(defn originals [filesystem root crew]
   (let [dir (directory root crew)]
     (->> (fs/children filesystem dir)
          (filter #(str/ends-with? % ".edn"))
@@ -34,14 +33,16 @@
          (sort-by (juxt :created-at :id))
          vec)))
 
-(defn publish! [filesystem path record]
-  (let [temp (str path "." (random-uuid) ".tmp")]
-    (fs/mkdirs filesystem (fs/parent path))
-    (try
-      (fs/spit filesystem temp (pr-str record))
-      (fs/move filesystem temp path)
-      (finally
-        (when (fs/exists? filesystem temp) (fs/delete filesystem temp))))))
+(defn effective [state original]
+  (merge (assoc original :revision 1) (get state [:promise (:id original)])))
+
+(defn open-promises [filesystem root crew]
+  (turns/with-turn-lock root
+    (fn []
+      (let [state (journal/snapshot (journal/events filesystem root crew))]
+        (->> (originals filesystem root crew)
+             (map #(effective state %))
+             (filterv #(= :open (:state %))))))))
 
 (defn- text-field [limit]
   {:type :string :validate #(and (string? %) (not (str/blank? %)) (<= (count %) limit))})
@@ -90,7 +91,7 @@
                    (= (select-keys from identity-keys) (select-keys (:for turn) identity-keys)))))
     (beneficiary turn)))
 
-(defn- verified? [store entry]
+(defn verified? [store entry]
   (and (= (:id entry) (entry-id entry))
        (inputs (select-keys entry [:what :when]))
        (matching-turn? entry (turns/read-turn store (segment! (:turn entry))))))
@@ -111,9 +112,11 @@
             (if (and party (= request-id (:id turn)) (= session-key (:session turn))
                      (= :running (:state turn))
                      (or (nil? (:crew turn)) (= caller-crew (:crew turn))))
-              (->> (open-promises filesystem root caller-crew)
+              (->> (originals filesystem root caller-crew)
                    (filter #(= party (:recipient %)))
                    (filter #(verified? store %))
+                   (map (partial effective (journal/snapshot (journal/events filesystem root caller-crew))))
+                   (filter #(= :open (:state %)))
                    (mapv #(select-keys % [:what :when])))
               []))))
       [])
@@ -124,7 +127,7 @@
   (turns/with-turn-lock root
     (fn []
       (let [store (turns/file-store filesystem root)
-            entries (filter #(= turn-id (:turn %)) (open-promises filesystem root crew))]
+            entries (filter #(= turn-id (:turn %)) (originals filesystem root crew))]
         (mapv (fn [entry]
                 (when-not (verified? store entry)
                   (throw (ex-info "Cannot verify Agenda receipt" {})))

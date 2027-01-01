@@ -2,6 +2,7 @@
   (:require
     [clojure.edn :as edn]
     [isaac.agenda.capture :as capture]
+    [isaac.agenda.commitments :as commitments]
     [isaac.agenda.goals :as goals]
     [isaac.foundation.cli.api :as cli]
     [isaac.foundation.config.root :as root]
@@ -9,14 +10,14 @@
     [isaac.foundation.nexus :as nexus]))
 
 (def ^:private usage
-  "Usage: isaac agenda list <crew> | receipts <crew> <turn> | goals <crew> | goal <crew> < command.edn")
+  "Usage: isaac agenda list <crew> | receipts <crew> <turn> | history <crew> <id> | close <crew> < command.edn | goals <crew> | goal <crew> < command.edn")
 
 (defn- read-command []
   (let [reader (java.io.PushbackReader. *in*)
         eof (Object.)
         command (edn/read reader)]
     (when-not (and (map? command) (identical? eof (edn/read {:eof eof} reader)))
-      (throw (ex-info "Expected one goal command" {})))
+      (throw (ex-info "Expected one command" {})))
     command))
 
 (defmethod cli/run :agenda [_ {:keys [_raw-args] :as opts}]
@@ -24,6 +25,8 @@
         run (case [command (count _raw-args)]
               ["list" 2] #(capture/open-promises (fs/instance) (root/default-root opts) crew)
               ["receipts" 3] #(capture/receipts (fs/instance) (root/default-root opts) crew turn)
+              ["history" 3] #(commitments/history crew turn)
+              ["close" 2] #(commitments/edit! crew (read-command) {:now (str (java.time.Instant/now))})
               ["goals" 2] #(goals/list-goals crew)
               ["goal" 2] #(goals/submit! crew (read-command))
               nil)]
