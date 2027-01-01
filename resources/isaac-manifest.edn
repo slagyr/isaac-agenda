@@ -1,12 +1,13 @@
 {:id :isaac.agenda
  :version "0.1.0"
  :builtin? true
- :description "Record crew promises across sessions."
+ :description "Track private goals and crew promises across sessions."
  :factory isaac.foundation.module.protocol/module
  :handbook "isaac/agenda/handbook.md"
  :isaac.agent/system-sections {:agenda-capture {:factory isaac.agenda.guidance/section}}
- :isaac.agent/tools {:agenda/record {:factory isaac.agenda.capture/record-tool}}
- :isaac/cli {:agenda {:usage "agenda list <crew> | agenda receipts <crew> <turn>"
-                      :summary "Inspect open promises and verify receipts for a turn"
+ :isaac.agent/tools {:agenda/record {:factory isaac.agenda.capture/record-tool}
+                     :agenda/goal {:factory isaac.agenda.goals/goal-tool}}
+ :isaac/cli {:agenda {:usage "agenda list <crew> | receipts <crew> <turn> | goals <crew> | goal <crew>"
+                      :summary "Inspect promises and receipts or manage private goals"
                       :local-only true
                       :namespace isaac.agenda.cli}}}

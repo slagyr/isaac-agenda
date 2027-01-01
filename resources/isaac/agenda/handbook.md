@@ -81,6 +81,85 @@ The command prints an EDN vector of open commitments for that crew member.
 An empty list prints `[]`. No read tool or automatic disclosure to another
 conversation is provided.
 
+## Private goals
+
+A goal belongs to one crew member across sessions. It needs an outcome and
+a way to check completion. It can exist without a requester or a promise.
+A promise to report back can remain open after the work is verified.
+
+Grant `:agenda/goal` separately to let a crew member create a private plan.
+Check broad grants such as `:all` when upgrading. The `agenda__goal` tool
+takes `outcome`, `done-when` (a list of distinct checks), `next-action`,
+`wake` and `review-at` (an instant with a UTC offset). It returns only the
+goal ID. Repeating the same plan in the same turn returns the same ID.
+The tool cannot inspect or change existing goals. Use `:agenda/record`
+separately for an actual commitment.
+
+A wake condition names the event, person or time the crew is waiting on.
+A review date says when to reconsider a stalled goal. Neither schedules a
+turn. Opening a goal or adding a prerequisite grants no permission, funds
+or access to another crew member's records.
+
+### Local operator commands
+
+Run `isaac agenda goals engineer` on the host to see private plans, their
+IDs, revisions, checks and history. To create or update one, pipe exactly
+one EDN map into `isaac agenda goal engineer`. The command prints the saved
+goal. For example, save this plan in a private file named `plan.edn`.
+
+```clojure
+{:op :create
+ :outcome "Save the departure handoff"
+ :done-when ["Stock counted" "Shortage checked"]
+ :inputs {"stock" "lot A" "passengers" "8"}
+ :next-action "Count meals"
+ :wake "When stores open"
+ :review-at "2030-05-14T16:00:00Z"}
+```
+
+```sh
+isaac agenda goal engineer < plan.edn
+```
+
+New plans start at revision 1. In the examples below replace `GOAL` with
+the returned ID and send each map separately.
+
+```clojure
+{:op :evidence :id "GOAL" :revision 1 :criterion "Stock counted"
+ :uses ["stock"] :finding "Seven meals"}
+
+{:op :revise :id "GOAL" :revision 1 :decision "One passenger cancelled"
+ :inputs {"stock" "lot A" "passengers" "7"} :next-action "Recalculate shortage"}
+
+{:op :evidence :id "GOAL" :revision 2 :criterion "Shortage checked"
+ :uses ["stock" "passengers"] :finding "Seven meals for seven passengers"}
+
+{:op :verify :id "GOAL" :revision 2}
+```
+
+- A revision records a decision and advances the revision number. Omitted
+  fields stay unchanged. Supply the complete replacement map for `:inputs`
+  or complete list for `:needs`. Use a list of goal IDs from this crew
+  for prerequisites. Cycles are refused.
+- Evidence names the revision checked and all inputs it used. Use `[]`
+  for a plan without inputs. A late stock count still applies after a
+  passenger correction. A calculation using the earlier passenger count
+  stays in history and cannot satisfy the check. Changing the outcome or
+  completion criteria requires fresh evidence.
+- Before verification, attach an existing open promise with
+  `{:op :link :id "GOAL" :revision 2 :commitment "PROMISE"}`.
+  A goal may have several promises. A promise can belong to only one goal.
+  Evidence and links leave the plan revision unchanged.
+- Verification requires the current revision, evidence for every check
+  and verified prerequisites. The operator judges the findings. Agenda
+  checks their coverage and freshness. Verified goals are closed.
+  Verification sends no message and changes no promise.
+
+If a command fails, inspect the latest revision before retrying. Keep the
+numbered history files under `<root>/agenda/<crew>/goals/` together and
+private. They include prior decisions, superseded evidence and any source
+turn references.
+
 ## Private context
 
 A host can select a contact's open actions and triggers across sessions.

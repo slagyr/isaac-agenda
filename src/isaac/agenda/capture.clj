@@ -10,7 +10,7 @@
   (:import (java.time Instant)
            (java.util UUID)))
 
-(defn- segment! [s]
+(defn segment! [s]
   (when-not (and (string? s) (re-matches #"[A-Za-z0-9][-A-Za-z0-9_.]{0,127}" s))
     (throw (ex-info "Invalid Agenda identifier" {})))
   s)
@@ -34,7 +34,7 @@
          (sort-by (juxt :created-at :id))
          vec)))
 
-(defn- publish! [filesystem path record]
+(defn publish! [filesystem path record]
   (let [temp (str path "." (random-uuid) ".tmp")]
     (fs/mkdirs filesystem (fs/parent path))
     (try

@@ -1,9 +1,11 @@
 # Isaac Agenda
 
-Agenda records a crew member's outstanding promises outside session transcripts.
+Agenda tracks a crew member's private goals and outstanding promises across sessions.
 It provides tool-specific guidance, in-turn capture and local inspection. It has no
 background worker, delivery mechanism or automatic model check.
 
+Inspect plans with `isaac agenda goals <crew>`. See [private goals](resources/isaac/agenda/handbook.md#private-goals)
+for a worked correction and verification example.
 Verify saved promises locally with `isaac agenda receipts <crew> <turn>`.
 See the [handbook](resources/isaac/agenda/handbook.md) for operator commands,
 tool policy and limitations.

@@ -4,7 +4,6 @@ Feature: Private goals survive changes of subject and session
   Background:
     Given the engineer is serving contact "cordelia" on the bridge
 
-  @wip
   Scenario: A goal can stand alone
     When the engineer opens a private repair goal without a requester
     Then the operator reopens the engineer's repair plan after restart
@@ -12,7 +11,6 @@ Feature: Private goals survive changes of subject and session
     When the operator reopens the agenda for "engineer" after restart
     Then there are no open promises
 
-  @wip
   Scenario: A passenger correction preserves the count and the separate repair
     Given the engineer has a departure goal with stock and shortage evidence
     And the engineer opens a private repair goal without a requester
@@ -24,7 +22,6 @@ Feature: Private goals survive changes of subject and session
     When the engineer checks the corrected shortage and verifies the departure
     Then the departure goal is verified
 
-  @wip
   Scenario: Finishing work does not deliver either report
     Given the engineer has a departure goal with stock and shortage evidence
     When the engineer records "Report shortages" for "after the count"
@@ -39,7 +36,6 @@ Feature: Private goals survive changes of subject and session
       | contact:cordelia | Report shortages | after the count  |
       | contact:cordelia | Send the handoff | before departure |
 
-  @wip
   Scenario: A prerequisite blocks completion without transferring authority
     Given the engineer has a departure goal with stock and shortage evidence
     And the engineer opens a private repair goal without a requester

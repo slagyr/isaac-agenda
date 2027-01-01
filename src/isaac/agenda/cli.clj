@@ -1,25 +1,40 @@
 (ns isaac.agenda.cli
   (:require
+    [clojure.edn :as edn]
     [isaac.agenda.capture :as capture]
+    [isaac.agenda.goals :as goals]
     [isaac.foundation.cli.api :as cli]
     [isaac.foundation.config.root :as root]
-    [isaac.foundation.fs :as fs]))
+    [isaac.foundation.fs :as fs]
+    [isaac.foundation.nexus :as nexus]))
 
-(def ^:private usage "Usage: isaac agenda list <crew> | isaac agenda receipts <crew> <turn>")
+(def ^:private usage
+  "Usage: isaac agenda list <crew> | receipts <crew> <turn> | goals <crew> | goal <crew> < command.edn")
+
+(defn- read-command []
+  (let [reader (java.io.PushbackReader. *in*)
+        eof (Object.)
+        command (edn/read reader)]
+    (when-not (and (map? command) (identical? eof (edn/read {:eof eof} reader)))
+      (throw (ex-info "Expected one goal command" {})))
+    command))
 
 (defmethod cli/run :agenda [_ {:keys [_raw-args] :as opts}]
   (let [[command crew turn] _raw-args
-        read-agenda (case [command (count _raw-args)]
-                      ["list" 2] #(capture/open-promises (fs/instance) (root/default-root opts) crew)
-                      ["receipts" 3] #(capture/receipts (fs/instance) (root/default-root opts) crew turn)
-                      nil)]
+        run (case [command (count _raw-args)]
+              ["list" 2] #(capture/open-promises (fs/instance) (root/default-root opts) crew)
+              ["receipts" 3] #(capture/receipts (fs/instance) (root/default-root opts) crew turn)
+              ["goals" 2] #(goals/list-goals crew)
+              ["goal" 2] #(goals/submit! crew (read-command))
+              nil)]
     (cond
       (#{"--help" "-h"} command) (do (println usage) 0)
-      read-agenda
+      run
       (try
-        (prn (read-agenda))
+        (nexus/-with-nested-nexus {:root (root/default-root opts)}
+          (prn (run)))
         0
         (catch Exception _
-          (binding [*out* *err*] (println "Cannot read this crew's agenda." usage))
+          (binding [*out* *err*] (println "Cannot confirm Agenda operation. Check the command, revision and storage."))
           1))
       :else (do (binding [*out* *err*] (println usage)) 1))))
