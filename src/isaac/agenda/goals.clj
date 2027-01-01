@@ -40,6 +40,12 @@
       #(->> (load-goals (fs/instance) dir crew)
             :goals vals (sort-by (comp :number first :history)) vec))))
 
+(defn standalone? [crew work]
+  (and (= crew (:owner work))
+       (not (:handoff work)) (empty? (:commitments work))
+       (empty? (:needs work)) (empty? (:inputs work))
+       (some? (:turn (first (:history work))))))
+
 (defn check-turn! [filesystem root crew {:keys [request-id session-key]}]
   (let [turn (turns/read-turn (turns/file-store filesystem root) (capture/segment! request-id))]
     (when-not (and (= request-id (:id turn)) (= :running (:state turn))

@@ -21,7 +21,9 @@ reviews locally with `isaac agenda reviews <crew>`.
 
 To initiate a check-in without a conversation, configure a
 [direct review reminder](resources/isaac/agenda/handbook.md#send-a-direct-review-reminder).
-Outbound reminders are off by default.
+Outbound reminders are off by default. With goal awareness enabled, the crew
+can [recognize a direct reply](resources/isaac/agenda/handbook.md#reply-to-a-review)
+for 24 hours after a confirmed reminder.
 
 ## Connecting the host
 

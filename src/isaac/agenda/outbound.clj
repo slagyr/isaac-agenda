@@ -6,7 +6,9 @@
             [isaac.agent.comm.protocol :as comm]
             [isaac.agent.comm.registry :as registry]
             [isaac.foundation.config.loader :as loader])
-  (:import (java.time Instant)))
+  (:import (java.time Instant)
+           (java.security MessageDigest)
+           (java.util Base64)))
 
 (defn- email? [handle]
   (re-matches #"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}" handle))
@@ -27,7 +29,7 @@
                  (assoc routes crew (when-not (contains? routes crew) route))))
              {} (:review-delivery slice)))
 
-(defn- route [crew]
+(defn route [crew]
   (let [config (loader/snapshot "Agenda direct review")
         {:keys [enabled comm to include-outcome]} (get (routes (:agenda config)) crew)
         {:keys [crew-goals lido-owner]} (get-in config [:crew crew :agenda])
@@ -73,11 +75,23 @@
         (when (= marker (state key))
           [(when-not valid? {key nil}) valid?])))))
 
-(defn- confirm! [crew {:keys [key marker]}]
-  (journal/change! crew
-    (fn [state]
-      (when (= marker (state key))
-        [{key (assoc marker :delivery :sent)} :sent]))))
+(defn fingerprint [attempt value]
+  (let [bytes (.getBytes (pr-str [attempt value]) "UTF-8")]
+    (.encodeToString (Base64/getUrlEncoder) (.digest (MessageDigest/getInstance "SHA-256") bytes))))
+
+(defn route-id [attempt record]
+  (fingerprint attempt [(:comm record) (:target record) (if (:imessage/target record) :imessage :gchat)]))
+
+(defn- confirm! [crew {:keys [key marker plan]} record result confirmed-at]
+  (let [attempt (:attempt marker)
+        receipt (cond-> {:confirmed-at (str confirmed-at) :revision (:revision plan) :route (route-id attempt record)}
+                  (and (:gchat/to record) (string? (:target result)))
+                  (assoc :space (fingerprint attempt (:target result)))
+                  (string? (:marker result)) (assoc :thread (fingerprint attempt (:marker result))))]
+    (journal/change! crew
+      (fn [state]
+        (when (= marker (state key))
+          [{key (assoc marker :delivery :sent :receipt receipt)} :sent])))))
 
 (defn check! [crew clock]
   (when-let [{:keys [channel record include?] :as expected} (route crew)]
@@ -85,6 +99,7 @@
       (let [out (assoc record :id (:attempt marker) :content (message crew plan include?))]
         (when (current? crew clock expected claim)
           ;; No I/O to the comm under the journal lock. A crash leaves :unknown.
-          (if (true? (:ok (try (comm/send! channel out) (catch Exception _ nil))))
-            (confirm! crew claim)
-            :unknown))))))
+          (let [result (try (comm/send! channel out) (catch Exception _ nil))]
+            (if (true? (:ok result))
+              (confirm! crew claim record result (clock))
+              :unknown)))))))
