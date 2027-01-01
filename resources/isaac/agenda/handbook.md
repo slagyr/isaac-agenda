@@ -282,3 +282,22 @@ accepted by `complete!` is private to the owner. An optional `:notify!`
 callback receives only the event type and assignment ID after persistence.
 Observers may miss notifications and should consult durable status.
 The owner retains responsibility for verification and delivery.
+
+## Optional capture observation
+
+Default off. A host may call `observation/observe!` once after final reply
+generation on an authenticated direct turn, before closing it. Supply the
+actual crew, session, request ID, model ID, final reply, UTC instant and
+zone. The checker reads the stored input and this turn's writes including
+the predecessor of an amendment. Other recipients' text is withheld.
+
+Resolve `:settings` by crew and actual model. Example settings are
+`{:enabled true :provider "local" :daily 8000 :input 1800 :output 200}`.
+Require current privacy and provider permission via `:permitted?`.
+`:estimate` must upper-bound the whole rendered input, including overhead.
+`:check!` performs one bounded call with no tools or retries and returns
+`:input`, `:output` token counts and an `:issues` vector of recognized
+keywords. The crew's separate observation allowance charges both maxima
+before dispatch and resets at UTC midnight. Failure retains the reservation.
+The private journal records counts, duration and categories. No suggestions
+can edit a promise, activate a trigger or give a model access to the journal.

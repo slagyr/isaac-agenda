@@ -78,7 +78,7 @@
 (defn- present? [s]
   (and (string? s) (not (str/blank? s))))
 
-(defn- direct-contact [{:keys [origin from] :as turn}]
+(defn direct-contact [{:keys [origin from] :as turn}]
   ;; A resolved name or an inherited beneficiary alone does not prove who is listening.
   (when (and (= :gchat (:kind origin)) (true? (:dm? origin))
              (nil? (:parent origin)) (present? (:space origin))
