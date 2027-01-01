@@ -1,0 +1,12 @@
+(ns isaac.agenda.guidance
+  (:require
+    [clojure.java.io :as io]
+    [clojure.string :as str]))
+
+(def ^:private text
+  (-> (io/resource "isaac/agenda/system-prompt/agenda-capture.md")
+      (slurp :encoding "UTF-8")
+      str/trim-newline))
+
+(defn section [_]
+  {:text text :requires-tool "agenda__record"})

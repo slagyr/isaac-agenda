@@ -1,7 +1,7 @@
 # Isaac Agenda
 
 Agenda records a crew member's outstanding promises outside session transcripts.
-This first version supports explicit capture and local inspection. It has no
+It provides tool-specific guidance, in-turn capture and local inspection. It has no
 background worker, delivery mechanism or automatic model check.
 
 See the [handbook](resources/isaac/agenda/handbook.md) for the operator command,

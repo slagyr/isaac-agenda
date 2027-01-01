@@ -4,6 +4,7 @@
  :description "Record crew promises across sessions."
  :factory isaac.foundation.module.protocol/module
  :handbook "isaac/agenda/handbook.md"
+ :isaac.agent/system-sections {:agenda-capture {:factory isaac.agenda.guidance/section}}
  :isaac.agent/tools {:agenda/record {:factory isaac.agenda.capture/record-tool}}
  :isaac/cli {:agenda {:usage "agenda list <crew>"
                       :summary "List open promises for one crew member"

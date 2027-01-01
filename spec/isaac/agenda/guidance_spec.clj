@@ -1,0 +1,24 @@
+(ns isaac.agenda.guidance-spec
+  (:require
+    [isaac.agenda.guidance-fixture :as fixture]
+    [isaac.agent.llm.prompt.system :as system]
+    [isaac.foundation.fs :as fs]
+    [isaac.foundation.nexus :as nexus]
+    [speclj.core :refer [describe it should= should-contain]]))
+
+(defn- contribution [allow replacement]
+  (nexus/-with-nexus {:root "/ship" :fs (fs/mem-fs)}
+    (filterv #(= :agenda-capture (:id %))
+             (system/compose (fixture/inputs {:allow allow} replacement)))))
+
+(describe "Agenda capture guidance"
+  (it "teaches eligible crews when to save and when to decline"
+    (let [sections (contribution [:agenda/record] nil)
+          text (:text (first sections))]
+      (should= 1 (count sections))
+      (doseq [term ["agenda__record" "what" "when" "standing restrictions" "observe" "receipt" "Tracking:" "unconfirmed"]]
+        (should-contain term text))))
+
+  (it "lets a crew replace the Markdown without granting access"
+    (should= ["Check the log."] (mapv :text (contribution [:agenda/record] "Check the log.")))
+    (should= [] (contribution [] "Check the log."))))

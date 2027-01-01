@@ -1,6 +1,6 @@
 {:paths ["src" "resources" "spec"]
  :deps {io.github.slagyr/isaac-agent {:git/url "https://github.com/slagyr/isaac-agent.git"
-                                      :git/sha "0e58399f20402c7853fb00a2f937afd8d31bb8e6"}
+                                      :git/sha "0c76c984004960f7d5809b682565f26d02cbd774"}
         speclj/speclj {:mvn/version "3.13.0"}
         io.github.slagyr/gherclj {:git/tag "v1.5.0" :git/sha "c1df8cc"}
         io.github.slagyr/isaac-foundation-test-support

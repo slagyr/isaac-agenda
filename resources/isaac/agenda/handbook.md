@@ -6,9 +6,9 @@ Saving it creates no reminder, permission, scheduled job or outgoing message.
 
 ## Enable capture
 
-Load `:isaac.agenda` alongside its pinned Isaac Agent dependency. Use a version
-of Agent that supports `:log-arguments? false`. Earlier versions may log the
-action and trigger. Add `:agenda/record` to the intended crew member's allowed
+Load `:isaac.agenda` alongside its pinned Isaac Agent dependency. Earlier
+Agent versions may log the action and trigger or show guidance to crews
+without access. Add `:agenda/record` to the intended crew member's allowed
 tools. Review broad tool grants such as `:all` before installing the module.
 
 The model sees `agenda__record`. It takes two strings.
@@ -29,6 +29,23 @@ The tool returns the stored ID. The same trimmed action and trigger from
 the same crew, session and turn return the original receipt. Separate turns
 or different wording can produce separate entries. Treat a missing receipt
 as unconfirmed. Check saved entries before repeating the promise elsewhere.
+
+## Guidance during a turn
+
+Use the pinned Agent version or a later version that supports both
+`:requires-tool` and `:log-arguments? false`. When Agenda is installed, Agent
+includes [the capture guidance](system-prompt/agenda-capture.md) only on
+turns offering `agenda__record`. To replace the section for one crew member,
+write `config/crew/<id>/system-prompt/agenda-capture.md`. The replacement
+keeps the tool requirement. Remove overrides when uninstalling Agenda, since
+Agent treats unknown section names as custom guidance.
+
+The default asks the model to record accepted future work before confirming
+it and to decline promises that require unavailable triggers. It asks for a
+short `Tracking:` line in the final reply only after a successful receipt.
+The model writes that line and can omit it or claim success by mistake.
+Use the local list to verify storage. The ordinary tool follow-up carries
+the result. Agenda makes no separate model call to check the reply.
 
 ## Inspect open promises
 

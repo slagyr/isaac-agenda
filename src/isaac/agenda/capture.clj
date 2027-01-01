@@ -104,7 +104,7 @@
    :context #{:caller-crew :session-key :request-id}
    :parameters {:type "object" :additionalProperties false
                 :properties {"what" {:type "string" :minLength 1 :maxLength 4096
-                                     :description "The action and its object, e.g. call the chandlery."}
+                                     :description "The action and its object, e.g. remind you to return the keys."}
                              "when" {:type "string" :minLength 1 :maxLength 512
                                      :description "Agreed time with time zone or event that triggers the promise."}}
                 :required ["what" "when"]}
