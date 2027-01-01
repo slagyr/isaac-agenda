@@ -207,3 +207,22 @@ Ambiguous or nonexistent times require an explicit offset. A nil date clears it.
 These dates grant no scheduling authority. Protect the numbered files under
 `agenda/<crew>/journal` just like original captures. Receipts attest to
 the original write even after closure.
+
+## Waking work and sending reports
+
+The host calls `wakes/register!` with a goal or commitment ID, revision,
+review instant and either `:source :clock` with `:at` or a registered
+event source with a `:match` key. Register once per revision. Supply a
+trusted source set in `:sources` and a UTC clock function in `:now`.
+Call `signal!` from an authenticated source. Repeated signals coalesce.
+On restart, clock or event, inspect `pending` for readiness, overdue work,
+review and uncertainty. A goal wake only identifies work for review.
+
+For a commitment call `send!` with an audience check `:allowed?` and
+a comm callback `:send!` taking the private entry and stable deduplication
+key. Resolve the current authorized route independently. A verified goal
+stays closed. Return `:sent` for confirmation or `:retry` only for a
+known safe retry. Everything else, including a crash after claim, requires
+inspection. Once the sender has stopped, use `reconcile!` with the exact
+attempt and independently confirmed outcome. No exactly-once guarantee.
+Expired reminders are suppressed. No timers, comms or models start on load.
