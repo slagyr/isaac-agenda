@@ -36,12 +36,15 @@
         (goals/check-turn! disk root crew host)
         {:crew crew}))))
 
+(defn standalone? [crew work]
+  (and (= crew (:owner work))
+       (not (:handoff work)) (empty? (:commitments work))
+       (empty? (:needs work)) (empty? (:inputs work))
+       (some? (:turn (first (:history work))))))
+
 (defn- visible? [context work]
   (let [{:keys [turn session]} (first (:history work))]
-    (and (= (:crew context) (:owner work))
-         (not (:handoff work)) (empty? (:commitments work))
-         (empty? (:needs work)) (empty? (:inputs work))
-         (some? turn)
+    (and (standalone? (:crew context) work)
          (or (nil? (:principal context)) (owner-turn? context turn session false)))))
 
 (defn- summary [work]

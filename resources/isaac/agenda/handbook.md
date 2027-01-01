@@ -194,7 +194,7 @@ never a token. Omitting both settings disables management. To disable it
 regardless of settings, remove the management tool grant.
 
 Ask “What goals are you working on for me?” to look up active plans. A
-lookup neither starts the work nor adds the goal to every prompt. The
+lookup reads the plan without starting the work. The
 `agenda__manage` tool supports the following calls, one at a time.
 
 ```json
@@ -220,6 +220,31 @@ lookup neither starts the work nor adds the goal to every prompt. The
 - Use the existing handoff tool for checked reports. Plans with inputs,
   prerequisites or linked promises and plans created locally stay under
   operator control. No management command schedules work or sends a report.
+
+### Recognize relevant goals
+
+To help a crew member recognize work when its topic comes up, set
+`:goal-awareness true` alongside `:crew-goals true` in that crew member's
+`:agenda` settings. Grant `:agenda/manage` and use an Agent version that
+supports turn context. Awareness is off by default and unavailable under
+the named Lido restriction. It recognizes direct turns from the CLI,
+ACP, Lido, Google Chat, Discord and iMessage. Background jobs and
+delegated turns receive no reminder. All senders in supported channels
+share this context, including people in group conversations.
+
+Try asking about lifeboats after recording a goal to review the lifeboat
+inventory. Agenda compares significant words in the current message with
+open goal outcomes, allowing for common English plurals. It selects one
+clear match and skips ties. A match adds the outcome and waiting condition
+as reference data to this request. The provider can see this text. Nothing
+is added to the saved user input or the cached system prompt. Ordinary
+replies may still refer to the goal.
+
+This lookup runs locally without a model call. It never starts work or
+changes a goal. The note is limited to 512 characters. If the complete
+condition will not fit, the note is omitted. Paused or closed plans,
+handoffs, promises and findings are excluded. If a topic uses different
+wording or there is no clear match, use `agenda__manage` to check directly.
 
 ### Local operator commands
 

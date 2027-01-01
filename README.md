@@ -13,6 +13,9 @@ Verify saved promises locally with `isaac agenda receipts <crew> <turn>`.
 See the [handbook](resources/isaac/agenda/handbook.md) for operator commands,
 tool policy and limitations.
 
+Enable [goal awareness](resources/isaac/agenda/handbook.md#recognize-relevant-goals)
+for a brief reminder when a conversation mentions an open goal.
+
 ## Connecting the host
 
 [Owner handoffs](resources/isaac/agenda/handbook.md#owner-handoffs) require

@@ -45,7 +45,8 @@
     (when-not (and (= request-id (:id turn)) (= :running (:state turn))
                    (or (nil? (:crew turn)) (= crew (:crew turn)))
                    (string? session-key) (not (str/blank? session-key)) (= session-key (:session turn)))
-      (throw (ex-info "Goal requires a matching active turn" {})))))
+      (throw (ex-info "Goal requires a matching active turn" {})))
+    turn))
 
 (defn- creation-retry [goals turn command]
   (when (and turn (= :create (:op command)))

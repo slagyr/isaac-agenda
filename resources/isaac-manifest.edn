@@ -7,6 +7,8 @@
  :isaac.agent/system-sections {:agenda-manage {:factory isaac.agenda.guidance/manage}
                                :agenda-capture {:factory isaac.agenda.guidance/section}
                                :agenda-handoff {:factory isaac.agenda.guidance/handoff}}
+ :isaac.agent/turn-context {:agenda {:factory isaac.agenda.awareness/note
+                                     :requires-tool "agenda__manage"}}
  :isaac.agent/tools {:agenda/manage {:factory isaac.agenda.manage/tool}
                      :agenda/record {:factory isaac.agenda.capture/record-tool}
                      :agenda/goal {:factory isaac.agenda.goals/goal-tool}
@@ -20,6 +22,8 @@
       {:type :map :schema
        {:crew-goals {:type :boolean
                      :description "Allow the crew member to manage its standalone goals across conversations with the manage tool. All senders share this context."}
+        :goal-awareness {:type :boolean
+                         :description "Include one relevant open outcome and wait condition in direct conversations. Requires crew-goals and the manage tool."}
         :lido-owner {:type :string
                      :description "Restrict management to this named Lido token principal and its originating goals. Overrides crew-goals."}
         :owner-contact {:type :string
