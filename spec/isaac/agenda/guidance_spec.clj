@@ -12,6 +12,14 @@
              (system/compose (fixture/inputs {:allow allow} replacement)))))
 
 (describe "Agenda capture guidance"
+  (it "only explains owner handoffs when that tool is granted"
+    (let [sections (fn [allow]
+                     (nexus/-with-nexus {:root "/ship" :fs (fs/mem-fs)}
+                       (filterv #(= :agenda-handoff (:id %))
+                                (system/compose (fixture/inputs {:allow allow} nil)))))]
+      (should= [] (sections [:agenda/record]))
+      (should-contain "agenda__handoff" (:text (first (sections [:agenda/handoff]))))))
+
   (it "teaches eligible crews when to save and when to decline"
     (let [sections (contribution [:agenda/record] nil)
           text (:text (first sections))]

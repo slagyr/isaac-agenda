@@ -23,11 +23,14 @@
    :needs labels})
 
 (def ^:private operations
-  {:create   [plan [:outcome :done-when :next-action :wake :review-at]]
+  {:create   [(assoc plan :handoff {:type :ignore :validate map?}) [:outcome :done-when :next-action :wake :review-at]]
    :revise   [(assoc plan :decision text) [:revision :decision]]
    :evidence [{:criterion text :uses labels :finding text} [:revision :criterion :uses :finding]]
    :link     [{:commitment text} [:revision :commitment]]
-   :verify   [{} [:revision]]})
+   :pause    [{:decision text} [:revision :decision]]
+   :resume   [{:decision text} [:revision :decision]]
+   :cancel   [{:decision text} [:revision :decision]]
+   :verify   [{:report text} [:revision]]})
 
 (defn- validate! [{:keys [op id] :as event}]
   (let [[fields required] (operations op)
@@ -46,10 +49,13 @@
         (recur (next pending) seen)
         (recur (into (vec (next pending)) (:needs (goals other))) (conj seen other))))))
 
-(defn- current? [{:keys [inputs changed-at plan-revision revision]} {checked :revision uses :uses}]
+(defn current? [{:keys [inputs changed-at plan-revision revision]} {checked :revision uses :uses}]
   (and (<= plan-revision checked revision)
        (or (empty? inputs) (seq uses))
        (every? #(and (contains? inputs %) (<= (get changed-at % 1) checked)) uses)))
+
+(defn remaining [{:keys [evidence done-when]}]
+  (filterv #(not (contains? evidence %)) done-when))
 
 (defn- revise [goal event]
   (let [next-plan (merge goal (select-keys event (keys plan)))
@@ -62,34 +68,59 @@
                     (update :changed-at merge (zipmap changed (repeat revision))))]
     (update updated :evidence #(into {} (filter (fn [[_ proof]] (current? updated proof))) %))))
 
+(defn- create [goals {:keys [done-when inputs handoff] :as event}]
+  (when handoff
+    (let [{:keys [commitment route uses]} handoff]
+      (check! (and (text? commitment) (not-any? #{commitment} (mapcat :commitments (vals goals)))
+                   (map? route) (every? #(text? (get route %)) [:space :handle :contact])
+                   (map? uses) (= (set done-when) (set (keys uses)))
+                   (every? #(and (labels? %) (seq %)) (vals uses))
+                   (= (set (keys inputs)) (set (mapcat identity (vals uses)))))
+              "Incomplete or conflicting handoff")))
+  (merge {:needs [] :inputs {} :revision 1 :plan-revision 1 :changed-at {}
+          :state :open :commitments (if handoff [(:commitment handoff)] []) :evidence {}}
+         (dissoc event :op)))
+
 (defn- change [goals goal {:keys [op criterion commitment] :as event}]
   (case op
-    :create (merge {:needs [] :inputs {} :revision 1 :plan-revision 1 :changed-at {}
-                    :state :open :commitments [] :evidence {}}
-                   (dissoc event :op))
-    :revise (revise goal event)
+    :create (create goals event)
+    (:pause :resume :cancel)
+    (-> goal (assoc :state ({:pause :paused :resume :open :cancel :cancelled} op)) (update :revision inc))
+    :revise (do
+              (when (:handoff goal)
+                (check! (and (empty? (select-keys event [:outcome :done-when :needs]))
+                             (= (set (keys (:inputs goal))) (set (keys (:inputs event)))))
+                        "Handoff checks and input names are fixed"))
+              (revise goal event))
     :evidence
     (do
       (check! (and (some #{criterion} (:done-when goal)) (current? goal event)
+                   (or (nil? (:handoff goal)) (= (set (:uses event)) (set (get-in goal [:handoff :uses criterion]))))
                    (>= (:revision event) (get-in goal [:evidence criterion :revision] 0)))
               "Evidence is outdated or does not cover a criterion")
       (assoc-in goal [:evidence criterion] (select-keys event [:finding :revision :uses])))
     :link
     (do
+      (check! (nil? (:handoff goal)) "Handoff already has a promise")
       (check! (not-any? #{commitment} (mapcat :commitments (vals goals))) "Promise already linked")
       (update goal :commitments conj commitment))
     :verify
     (do
       (check! (every? #(= :verified (:state (goals %))) (:needs goal)) "Unfinished prerequisite")
       (check! (every? #(contains? (:evidence goal) %) (:done-when goal)) "Missing evidence")
-      (assoc goal :state :verified))))
+      (check! (= (some? (:handoff goal)) (some? (:report event))) "Expected a checked handoff report")
+      (cond-> (assoc goal :state :verified)
+        (:handoff goal) (assoc :report (:report event))))))
 
 (defn advance [goals command]
   (let [{:keys [id op revision needs] :as event} (validate! command)
         goal (goals id)]
     (if (= :create op)
       (check! (nil? goal) "Goal already exists")
-      (check! (and (= :open (:state goal))
+      (check! (and (case op
+                     :resume (= :paused (:state goal))
+                     :cancel (#{:open :paused} (:state goal))
+                     (= :open (:state goal)))
                    (or (= :evidence op) (= revision (:revision goal)))) "Unknown, closed or stale goal"))
     (when needs (check-needs! goals id needs))
     (assoc goals id (change goals goal event))))

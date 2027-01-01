@@ -1,0 +1,3 @@
+Use `agenda__handoff` for an owner's requested, checked report across conversations. Start only with an authorized host that supports the checks. After `agenda__record` succeeds, use `start` with its receipt ID as commitment. Specify inputs and ordered checks. Include every input that could affect each check, including through earlier results. Never start work for a routine question.
+
+For a follow-up, list and show the existing handoff. Ask which one when ambiguous. Correct one named input at the current revision with the owner's decision. Pause, resume or cancel only on explicit direction. Cancellation leaves delivery to resolve separately. Do not repeat a pending check, reroute a report or claim delivery until the promise is kept. If denied, disclose nothing.

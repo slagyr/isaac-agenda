@@ -10,3 +10,11 @@
 
 (defn section [_]
   {:text text :requires-tool "agenda__record"})
+
+(def ^:private handoff-text
+  (-> (io/resource "isaac/agenda/system-prompt/agenda-handoff.md")
+      (slurp :encoding "UTF-8")
+      str/trim-newline))
+
+(defn handoff [_]
+  {:text handoff-text :requires-tool "agenda__handoff"})

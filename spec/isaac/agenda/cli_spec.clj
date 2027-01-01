@@ -12,12 +12,12 @@
     [speclj.core :refer [describe it should should= should-contain]]))
 
 (describe "the Agenda module"
-  (it "exposes write-only tools and local operator inspection"
+  (it "separates capture, goal creation, handoff access and operator inspection"
     (let [manifest (edn/read-string (slurp (io/resource "isaac-manifest.edn")))
           tool (get-in manifest [:isaac.agent/tools :agenda/record :factory])]
       (should= :isaac.agenda (:id manifest))
       (should (module/module? ((requiring-resolve (:factory manifest)))))
-      (should= #{:agenda/record :agenda/goal} (set (keys (:isaac.agent/tools manifest))))
+      (should= #{:agenda/record :agenda/goal :agenda/handoff} (set (keys (:isaac.agent/tools manifest))))
       (should= #{"what" "when"} (set (get-in ((requiring-resolve tool) {}) [:parameters :required])))
       (should (get-in manifest [:isaac/cli :agenda :local-only]))))
 

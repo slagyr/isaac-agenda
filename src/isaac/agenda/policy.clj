@@ -5,6 +5,8 @@
 (defn- settings [crew]
   (get-in (loader/snapshot "Agenda operator policy") [:crew crew :agenda]))
 
+(defn owner-contact [crew] (:owner-contact (settings crew)))
+
 (defn limits [crew]
   (select-keys (settings crew) [:daily :grants]))
 

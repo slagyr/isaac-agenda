@@ -63,4 +63,34 @@
     (let [done (apply-events departure count-proof shortage {:op :verify :id "departure" :revision 1})]
       (should= :verified (get-in done ["departure" :state]))
       (should-throw Exception (sut/advance done correction))
-      (should-throw Exception (sut/advance done shortage)))))
+      (should-throw Exception (sut/advance done shortage))))
+
+  (it "freezes the linked handoff, required input coverage and verified report"
+    (let [open (assoc departure :handoff {:commitment "report"
+                                         :route {:contact "captain" :handle "users/1" :space "spaces/1"}
+                                         :uses {"Stock counted" ["stock"]
+                                                "Shortage checked" ["stock" "passengers"]}})
+          goals (apply-events open count-proof)
+          verify {:op :verify :id "departure" :revision 1}]
+      (should= ["report"] (get-in goals ["departure" :commitments]))
+      (should-throw Exception (sut/advance goals (assoc open :id "other")))
+      (should-throw Exception (sut/advance goals (assoc shortage :uses ["stock"])))
+      (should-throw Exception (sut/advance goals (assoc correction :done-when ["Only stock"])))
+      (should-throw Exception (sut/advance goals (assoc correction :inputs {"stock" "lot A"})))
+      (should-throw Exception (sut/advance goals (assoc verify :report "Premature")))
+      (should-throw Exception (sut/advance (sut/advance goals shortage) verify))
+      (should= "One short" (get-in (apply-events open count-proof shortage (assoc verify :report "One short"))
+                                    ["departure" :report]))))
+
+  (it "pauses, resumes and cancels a specific revision without losing evidence"
+    (let [change (fn [op revision] {:op op :id "departure" :revision revision :decision "Captain requested it"})
+          paused (apply-events departure count-proof (change :pause 1))
+          resumed (sut/advance paused (change :resume 2))
+          cancelled (sut/advance resumed (change :cancel 3))]
+      (should= :paused (get-in paused ["departure" :state]))
+      (should-throw Exception (sut/advance paused correction))
+      (should-throw Exception (sut/advance paused (change :resume 1)))
+      (should= :open (get-in resumed ["departure" :state]))
+      (should= "Seven meals" (get-in resumed ["departure" :evidence "Stock counted" :finding]))
+      (should= :cancelled (get-in cancelled ["departure" :state]))
+      (should-throw Exception (sut/advance cancelled (change :resume 4))))))

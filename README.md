@@ -12,6 +12,55 @@ Verify saved promises locally with `isaac agenda receipts <crew> <turn>`.
 See the [handbook](resources/isaac/agenda/handbook.md) for operator commands,
 tool policy and limitations.
 
+## Connecting the host
+
+[Owner handoffs](resources/isaac/agenda/handbook.md#owner-handoffs) require
+an authorized host. The following calls use `isaac.agenda.progress` as
+`progress` and `isaac.foundation.nexus` as `nexus`. Run them in the
+installation's configured Nexus context.
+
+```clojure
+;; Register a short callback to queue committed changes.
+(nexus/register! [:isaac.agenda/on-change]
+  (fn [{:keys [crew id]}] (enqueue! crew id)))
+
+;; Recover outstanding IDs on startup for each enabled crew member.
+(doseq [id (progress/outstanding crew)] (enqueue! crew id))
+
+;; On a queued event or an authorized retry
+(progress/advance! crew id host)
+
+;; On a private worker result
+(progress/complete! crew id ticket finding host)
+```
+
+The host supplies `enqueue!` and the following functions in `host`.
+Notifications may repeat or be missed. Inspect outstanding work on recovery.
+No timer, worker, model call or comm starts when the module loads.
+
+- `(:now host)` returns an ISO instant string when called.
+- `:allowed?` must return true only for a currently authorized route
+  with the original `:contact`, `:handle` and direct `:space`. Enforce
+  action permissions and cost limits in the adapters as well.
+- `:check!` receives a map with the goal ID, revision, ticket, criterion,
+  input names under `:uses`, selected inputs and relevant evidence.
+  Validate dependencies and dispatch only approved read-only operations.
+  Treat model text as data. Return a finding string or `:pending`.
+  Save the ticket privately for asynchronous completion. A repeated advance
+  returns the existing ticket while its inputs remain current. If dispatch
+  was interrupted, reconcile that ticket with the worker before continuing.
+- `:review!` receives the goal ID, revision, outcome, inputs, completion
+  criteria and evidence. Validate the findings and return the final report
+  string or throw. A concurrent change invalidates the review.
+- `:send!` takes the original route, saved report and stable delivery key.
+  Deduplicate by key where supported. Return `:sent` on confirmation,
+  `:retry` only for a confirmed non-send, or `:unknown` when uncertain.
+  Reconcile ambiguous attempts with `isaac.agenda.wakes/reconcile!` and
+  provider evidence before retrying. Delivery retries reuse the saved report.
+
+See [the simulated adapters](spec/isaac/agenda/progress_fixture.clj) and
+[restart and retry specs](spec/isaac/agenda/progress_spec.clj) for examples.
+
 ## Development
 
 Use Babashka, Clojure CLI and Java 21. Run `bb hooks:install` once per checkout.

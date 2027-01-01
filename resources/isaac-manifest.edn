@@ -4,9 +4,11 @@
  :description "Track private goals and crew promises across sessions."
  :factory isaac.foundation.module.protocol/module
  :handbook "isaac/agenda/handbook.md"
- :isaac.agent/system-sections {:agenda-capture {:factory isaac.agenda.guidance/section}}
+ :isaac.agent/system-sections {:agenda-capture {:factory isaac.agenda.guidance/section}
+                               :agenda-handoff {:factory isaac.agenda.guidance/handoff}}
  :isaac.agent/tools {:agenda/record {:factory isaac.agenda.capture/record-tool}
-                     :agenda/goal {:factory isaac.agenda.goals/goal-tool}}
+                     :agenda/goal {:factory isaac.agenda.goals/goal-tool}
+                     :agenda/handoff {:factory isaac.agenda.handoff/tool}}
  :isaac.config/schema
  {:crew
   {:schema
@@ -14,7 +16,9 @@
     {:type :map :schema
      {:agenda
       {:type :map :schema
-       {:daily {:type :int :validations [:positive?]}
+       {:owner-contact {:type :string
+                        :description "Contact ID authorized to manage handoffs in verified direct conversations. Omit to disable."}
+        :daily {:type :int :validations [:positive?]}
         :grants
         {:type :map :key-spec {:type :string}
          :value-spec {:type :map :schema

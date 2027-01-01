@@ -80,6 +80,8 @@
      (turns/with-turn-lock root
        (fn []
          (when host (check-turn! filesystem root crew host))
+         (when (and (:handoff command) (not host))
+           (throw (ex-info "A handoff requires a host turn" {})))
          (when (and (= :link (:op command))
                     (not-any? #(= (:commitment command) (:id %)) (capture/open-promises filesystem root crew)))
            (throw (ex-info "Unknown open promise" {})))

@@ -78,8 +78,70 @@ isaac agenda list engineer
 ```
 
 The command prints an EDN vector of open commitments for that crew member.
-An empty list prints `[]`. No read tool or automatic disclosure to another
-conversation is provided.
+An empty list prints `[]`. Only explicitly linked handoffs are available
+through the owner tool below.
+
+## Owner handoffs
+
+Use a handoff when the owner asks for a checked report that may outlive
+the conversation. First arrange for the host to run the specific checks,
+review the report and deliver it. Then merge these settings into the crew
+member's configuration, using the owner's stable contact ID.
+
+```clojure
+{:agenda {:owner-contact "cordelia"}
+ :tools {:allow [:agenda/record :agenda/handoff]}}
+```
+
+Only the configured owner can use `agenda__handoff` in an authenticated
+Google Chat direct message. Omitting the owner disables access. A shared
+space, delegated request or matching display name is insufficient. Keep
+the original turn available for verification. Handoffs expose checked work
+to the owner's other authorized sessions. Their contents may appear in
+transcripts and recall. Use a dedicated installation for private work.
+
+For example, record a promise to report any shortage once supplies have
+been checked. In the same turn, use the returned `agenda__record` ID
+in place of `RECEIPT` in this call to `agenda__handoff`.
+
+```json
+{
+  "op": "start",
+  "commitment": "RECEIPT",
+  "inputs": {"lot": "stores-A", "passengers": "8"},
+  "checks": [
+    {"criterion": "Stock", "uses": ["lot"]},
+    {"criterion": "Shortage", "uses": ["lot", "passengers"]}
+  ],
+  "next-action": "Count meals",
+  "review-at": "2030-05-14T16:00:00Z"
+}
+```
+
+List checks in order. Include every input a check depends on, even through
+earlier findings. Changing the passenger count leaves the stock check valid
+and invalidates the shortage calculation. If starting fails, check the
+original receipt. The promise can still be open.
+
+In a later session use `{"op":"list"}` to find explicit handoffs, then
+`{"op":"show","id":"GOAL"}` to see the current revision, last decision,
+evidence, remaining checks, any check in flight and the saved report.
+Ask which handoff the owner means if several match. To correct one input,
+substitute the current ID and revision.
+
+```json
+{"op":"correct","id":"GOAL","revision":1,"input":"passengers",
+ "value":"7","decision":"One passenger cancelled"}
+```
+
+Use `pause`, `resume` or `cancel` with just `op`, `id`, `revision` and
+`decision` on explicit instructions. Read the latest state after a conflict.
+Cancellation stops further progress. Resolve any outstanding promise
+separately under [Changing a promise](#changing-a-promise).
+
+A verified report may still be owed. Delivery stays with the original
+private destination across sessions and retries. Confirm delivery only
+when the promise is kept. A review date alone schedules no work.
 
 ## Private goals
 
@@ -168,8 +230,8 @@ from the contact, with a matching sender handle and beneficiary. The host
 checks the running turn and original saved attribution. Display names,
 delegation, shared spaces and missing identity data cannot authorize reads.
 
-This selection is available to host code only. Agenda adds no model read
-tool or automatic prompt content. The local operator commands retain their
+This general selection is available to host code only. The owner tool
+shows only explicit handoffs. The local operator commands retain their
 existing access. Lido omits Agenda tool activity from live and replayed tool
 rows. Episodes omits Agenda tool markers from newly distilled text. These
 filters cannot remove promises repeated in ordinary conversation, older
