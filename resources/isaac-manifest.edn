@@ -1,0 +1,11 @@
+{:id :isaac.agenda
+ :version "0.1.0"
+ :builtin? true
+ :description "Record crew promises across sessions."
+ :factory isaac.foundation.module.protocol/module
+ :handbook "isaac/agenda/handbook.md"
+ :isaac.agent/tools {:agenda/record {:factory isaac.agenda.capture/record-tool}}
+ :isaac/cli {:agenda {:usage "agenda list <crew>"
+                      :summary "List open promises for one crew member"
+                      :local-only true
+                      :namespace isaac.agenda.cli}}}

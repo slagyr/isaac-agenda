@@ -1,6 +1,6 @@
 {:paths ["src" "resources" "spec"]
  :deps {io.github.slagyr/isaac-agent {:git/url "https://github.com/slagyr/isaac-agent.git"
-                                      :git/sha "6f1e827b730f905d09c680668d0ca191e83167e0"}
+                                      :git/sha "0e58399f20402c7853fb00a2f937afd8d31bb8e6"}
         speclj/speclj {:mvn/version "3.13.0"}
         io.github.slagyr/gherclj {:git/tag "v1.5.0" :git/sha "c1df8cc"}
         io.github.slagyr/isaac-foundation-test-support
@@ -12,7 +12,9 @@
         :task (apply tests/run-spec! *command-line-args*)}
   features {:requires ([bb.test-tasks :as tests])
             :task (apply tests/run-features! *command-line-args*)}
-  ci {:task (do (shell "bb lint") (shell "bb spec") (shell "bb features"))}
+  config-bypass-lint {:requires ([isaac.foundation.config-bypass-lint :as lint])
+                      :task (lint/lint! "src")}
+  ci {:task (do (run 'config-bypass-lint) (shell "bb lint") (shell "bb spec") (shell "bb features"))}
   verify {:task (run 'ci)}
   hooks:install {:task (shell "git config core.hooksPath .githooks")}
   lint {:requires ([babashka.pods :as pods])

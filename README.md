@@ -1,0 +1,16 @@
+# Isaac Agenda
+
+Agenda records a crew member's outstanding promises outside session transcripts.
+This first version supports explicit capture and local inspection. It has no
+background worker, delivery mechanism or automatic model check.
+
+See the [handbook](resources/isaac/agenda/handbook.md) for the operator command,
+tool policy and limitations.
+
+## Development
+
+Use Babashka, Clojure CLI and Java 21. Run `bb hooks:install` once per checkout.
+Run `bb ci` to lint and run all specs and Gherkin examples. To exercise the JVM,
+run `clojure -M:test:spec` and `clojure -M:test:features`. Tests use fictional
+turns, an in-memory filesystem and temporary directories. They require no
+provider credentials.
