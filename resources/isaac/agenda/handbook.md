@@ -301,3 +301,11 @@ keywords. The crew's separate observation allowance charges both maxima
 before dispatch and resets at UTC midnight. Failure retains the reservation.
 The private journal records counts, duration and categories. No suggestions
 can edit a promise, activate a trigger or give a model access to the journal.
+
+## Audience design review
+
+The audience review scenarios run a synthetic policy under `spec/` only.
+They do not apply controls to existing chat, summaries or search. Continue
+to treat ordinary conversation and crew recall as potentially shared.
+Review the access model with the operator before applying changes to
+visibility, migrating legacy scenes or rebuilding indexes.
