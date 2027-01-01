@@ -4,9 +4,11 @@
  :description "Track private goals and crew promises across sessions."
  :factory isaac.foundation.module.protocol/module
  :handbook "isaac/agenda/handbook.md"
- :isaac.agent/system-sections {:agenda-capture {:factory isaac.agenda.guidance/section}
+ :isaac.agent/system-sections {:agenda-manage {:factory isaac.agenda.guidance/manage}
+                               :agenda-capture {:factory isaac.agenda.guidance/section}
                                :agenda-handoff {:factory isaac.agenda.guidance/handoff}}
- :isaac.agent/tools {:agenda/record {:factory isaac.agenda.capture/record-tool}
+ :isaac.agent/tools {:agenda/manage {:factory isaac.agenda.manage/tool}
+                     :agenda/record {:factory isaac.agenda.capture/record-tool}
                      :agenda/goal {:factory isaac.agenda.goals/goal-tool}
                      :agenda/handoff {:factory isaac.agenda.handoff/tool}}
  :isaac.config/schema
@@ -16,7 +18,9 @@
     {:type :map :schema
      {:agenda
       {:type :map :schema
-       {:owner-contact {:type :string
+       {:lido-owner {:type :string
+                     :description "Named HTTP token principal allowed to manage its own goals in Lido. Replies are visible to Lido viewers. Omit to disable."}
+        :owner-contact {:type :string
                         :description "Contact ID authorized to manage handoffs in verified direct conversations. Omit to disable."}
         :daily {:type :int :validations [:positive?]}
         :grants

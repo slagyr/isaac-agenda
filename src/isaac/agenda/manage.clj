@@ -1,0 +1,105 @@
+(ns isaac.agenda.manage
+  "On-demand access to the operator's own standalone plans from named Lido turns."
+  (:require [clojure.string :as str]
+            [isaac.agenda.goal :as goal]
+            [isaac.agenda.goals :as goals]
+            [isaac.agenda.journal :as j :refer [require!]]
+            [isaac.agenda.policy :as policy]
+            [isaac.agent.turn.store :as turns]
+            [isaac.foundation.config.loader :as loader]
+            [isaac.foundation.fs :as fs]))
+
+(defn- owner-turn? [{:keys [store crew principal]} id session active?]
+  ;; Lido records named token authentication as :http. The session can supply
+  ;; the crew at dispatch, leaving the optional turn :crew absent.
+  (when (and (string? id) (string? session) (str/starts-with? session "lido-"))
+    (let [turn (turns/read-turn store (j/segment! id))]
+      (and (= id (:id turn)) (= session (:session turn))
+           (or (nil? (:crew turn)) (= crew (:crew turn)))
+           (or (not active?) (= :running (:state turn)))
+           (= {:kind :lido} (:origin turn))
+           (= {:kind :http :id principal} (:from turn))
+           (nil? (:for turn)) (nil? (:parent turn))))))
+
+(defn- visible? [context work]
+  (let [{:keys [turn session]} (first (:history work))]
+    (and (= (:crew context) (:owner work))
+         (not (:handoff work)) (empty? (:commitments work))
+         (empty? (:needs work)) (empty? (:inputs work))
+         (owner-turn? context turn session false))))
+
+(defn- summary [work]
+  (select-keys work [:id :revision :state :outcome :wake :review-at]))
+
+(defn- view [work]
+  (merge (summary work) (select-keys work [:next-action :done-when :evidence])
+         {:remaining (goal/remaining work)
+          :decision (some #(get-in % [:command :decision]) (reverse (:history work)))}))
+
+(defn- page [context works {:keys [offset closed] :or {offset 0 closed false} :as args}]
+  (require! (and (every? #{:op :offset :closed} (keys args)) (nat-int? offset) (boolean? closed)))
+  (let [states (if closed #{:verified :cancelled} #{:open :paused})
+        items (->> works (filter #(states (:state %))) (filter #(visible? context %))
+                   (drop offset) (take 11) vec)]
+    (cond-> {:goals (mapv summary (take 10 items))}
+      (> (count items) 10) (assoc :next-offset (+ offset 10)))))
+
+(def ^:private plan-fields #{:outcome :done-when :next-action :wake :review-at})
+
+(defn- command [{:keys [op revision] :as args} work]
+  (require! (and (pos-int? revision) (= revision (:revision work))))
+  (let [extra (dissoc args :id :op :revision)
+        fields (set (keys extra))]
+    (require!
+      (case op
+        "revise" (let [updates (dissoc extra :decision)]
+                   (and (contains? extra :decision) (seq updates)
+                        (every? plan-fields (keys updates))
+                        (not= updates (select-keys work (keys updates)))))
+        ("pause" "resume" "cancel") (= #{:decision} fields)
+        "evidence" (= #{:criterion :finding} fields)
+        "verify" (empty? extra)
+        false))
+    (cond-> (assoc args :op (keyword op))
+      (= "evidence" op) (assoc :uses []))))
+
+(defn- handle! [args]
+  (let [crew (j/segment! (get args "caller_crew"))
+        host {:request-id (get args "request_id") :session-key (get args "session_key")}
+        fields (dissoc args "caller_crew" "request_id" "session_key")
+        {:keys [op id] :as params} (update-keys fields keyword)
+        owner (j/segment! (policy/lido-owner crew))
+        context {:crew crew :principal (keyword owner)
+                 :store (turns/file-store (fs/instance) (loader/root))}]
+    (require! (= (count fields) (count params)))
+    (turns/with-turn-lock (loader/root)
+      (fn []
+        (require! (owner-turn? context (:request-id host) (:session-key host) true))
+        (let [works (goals/list-goals crew)]
+          (if (= "list" op)
+            (page context works params)
+            (let [work (some #(when (= id (:id %)) %) works)]
+              (require! (and work (visible? context work)))
+              (if (= "show" op)
+                (do (require! (= #{:op :id} (set (keys params)))) (view work))
+                (view (goals/submit! crew (command params work) host))))))))))
+
+(defn tool [_]
+  (let [text {:type "string" :minLength 1 :maxLength 4096}]
+    {:description (str "Manage your Lido owner's standalone goals. list returns active goals, closed=true selects closed ones. "
+                       "show by id for criteria and progress. Changes require id and current revision. "
+                       "revise changed plan fields with decision. pause, resume or cancel with decision. "
+                       "evidence requires an exact criterion and finding. verify only after all checks pass.")
+     :context #{:caller-crew :session-key :request-id}
+     :log-arguments? false
+     :parameters {:type "object" :additionalProperties false :required ["op"]
+                  :properties {"op" {:type "string" :enum ["list" "show" "revise" "pause" "resume" "cancel" "evidence" "verify"]}
+                               "id" text "revision" {:type "integer" :minimum 1}
+                               "offset" {:type "integer" :minimum 0} "closed" {:type "boolean"}
+                               "outcome" text "done-when" {:type "array" :minItems 1 :items text}
+                               "next-action" text "wake" text "review-at" text "decision" text
+                               "criterion" text "finding" text}}
+     :handler (fn [args]
+                (try {:result (pr-str (handle! args))}
+                     (catch Exception _
+                       {:isError true :error "Unable to confirm goal. Check access, command and revision."})))}))

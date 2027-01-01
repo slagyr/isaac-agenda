@@ -24,7 +24,7 @@
 
 (defn- record! [args]
   (nexus/-with-nexus {:root "/ship" :fs (g/get :filesystem)}
-    (registry/register-tool-entry! (first (:isaac.agent/tools (manifest))))
+    (registry/register-tool-entry! (find (:isaac.agent/tools (manifest)) :agenda/record))
     (let [result (registry/execute "agenda__record" args #{"agenda__record"} nil nil
                                    {:host-context {:caller-crew "engineer" :session-key "bridge" :request-id "tide"}})]
       (when-let [receipt (:isaac.agenda/receipt result)]

@@ -162,6 +162,59 @@ A review date says when to reconsider a stalled goal. Neither schedules a
 turn. Opening a goal or adding a prerequisite grants no permission, funds
 or access to another crew member's records.
 
+### Manage goals in Lido
+
+Enable this only where the owner accepts that other Lido viewers can see
+ordinary replies. The tool limits who can request a goal. That protection
+does not extend to the transcript, recall, shell or filesystem. Keep
+Lido and Episodes up to date with the Agenda tool filters.
+
+For a crew member serving the named HTTP token principal `captain`, merge
+the following settings into the crew configuration. Use the principal
+name, never its token. Use a dedicated login and avoid reassigning its
+name to another person.
+
+```clojure
+{:agenda {:lido-owner "captain"}
+ :tools {:allow [:agenda/goal :agenda/manage]}}
+```
+
+The management grant is separate from creation. Omit `:lido-owner` to
+disable management. The tool requires a direct Lido turn from that named
+token login. It checks both the current turn and the original request.
+The same person can use a fresh Lido conversation with the same crew member.
+A display name, an identity-provider login, delegation or a message from
+another comm cannot substitute for that login. Deleting the original turn
+also removes access through this tool. Existing plans need no migration.
+
+Ask “What goals are you working on for me?” to look up active plans. A
+lookup neither starts the work nor adds the goal to every prompt. The
+`agenda__manage` tool supports the following calls, one at a time.
+
+```json
+{"op":"list"}
+{"op":"show","id":"GOAL"}
+{"op":"revise","id":"GOAL","revision":1,"decision":"Captain approved the count","wake":"Start now"}
+{"op":"evidence","id":"GOAL","revision":2,"criterion":"Boats counted","finding":"Two boats in the log"}
+{"op":"verify","id":"GOAL","revision":2}
+{"op":"list","closed":true}
+```
+
+- The default list shows open and paused plans. Closed lists contain
+  verified and cancelled plans. Pass the returned `:next-offset` as
+  `offset` for another page of up to ten. Use `show` for the full plan,
+  remaining criteria, evidence and most recent decision.
+- Substitute the actual ID and current revision for each change. Revise
+  only agreed plan fields. Changing the outcome or criteria invalidates
+  previous evidence. Use `pause`, `resume` or `cancel` with the ID,
+  revision and an explicit decision. Refresh after a conflict.
+- Record a finding for each exact criterion. Verification requires current
+  evidence for every check. The crew member must assess the findings.
+  Agenda checks coverage and freshness. Closing preserves the history.
+- Use the existing handoff tool for checked reports. Plans with inputs,
+  prerequisites or linked promises and plans created locally stay under
+  operator control. No management command schedules work or sends a report.
+
 ### Local operator commands
 
 Run `isaac agenda goals engineer` on the host to see private plans, their
@@ -230,8 +283,9 @@ from the contact, with a matching sender handle and beneficiary. The host
 checks the running turn and original saved attribution. Display names,
 delegation, shared spaces and missing identity data cannot authorize reads.
 
-This general selection is available to host code only. The owner tool
-shows only explicit handoffs. The local operator commands retain their
+This general selection is available to host code only. The handoff tool
+shows only explicit reports. The separately granted Lido tool manages
+standalone plans. The local operator commands retain their
 existing access. Lido omits Agenda tool activity from live and replayed tool
 rows. Episodes omits Agenda tool markers from newly distilled text. These
 filters cannot remove promises repeated in ordinary conversation, older

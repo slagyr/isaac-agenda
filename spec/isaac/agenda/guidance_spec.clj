@@ -12,6 +12,14 @@
              (system/compose (fixture/inputs {:allow allow} replacement)))))
 
 (describe "Agenda capture guidance"
+  (it "only suggests looking up goals when management is granted"
+    (let [sections (fn [allow]
+                     (nexus/-with-nexus {:root "/ship" :fs (fs/mem-fs)}
+                       (filterv #(= :agenda-manage (:id %))
+                                (system/compose (fixture/inputs {:allow allow} nil)))))]
+      (should= [] (sections [:agenda/goal]))
+      (should-contain "agenda__manage" (:text (first (sections [:agenda/manage]))))))
+
   (it "only explains owner handoffs when that tool is granted"
     (let [sections (fn [allow]
                      (nexus/-with-nexus {:root "/ship" :fs (fs/mem-fs)}
