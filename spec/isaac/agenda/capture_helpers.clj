@@ -27,6 +27,8 @@
     (registry/register-tool-entry! (first (:isaac.agent/tools (manifest))))
     (let [result (registry/execute "agenda__record" args #{"agenda__record"} nil nil
                                    {:host-context {:caller-crew "engineer" :session-key "bridge" :request-id "tide"}})]
+      (when-let [receipt (:isaac.agenda/receipt result)]
+        (g/assoc! :receipts (conj (g/get :receipts) receipt)))
       (g/assoc! :args args)
       (g/assoc! :result result))))
 

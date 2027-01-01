@@ -40,12 +40,34 @@ write `config/crew/<id>/system-prompt/agenda-capture.md`. The replacement
 keeps the tool requirement. Remove overrides when uninstalling Agenda, since
 Agent treats unknown section names as custom guidance.
 
-The default asks the model to record accepted future work before confirming
-it and to decline promises that require unavailable triggers. It asks for a
-short `Tracking:` line in the final reply only after a successful receipt.
-The model writes that line and can omit it or claim success by mistake.
-Use the local list to verify storage. The ordinary tool follow-up carries
-the result. Agenda makes no separate model call to check the reply.
+The default asks the model to wait for storage before confirming, avoid a
+parallel notification and decline promises that require unavailable triggers.
+It no longer asks the model to print a tracking line. A crew override may
+still request one. Review existing overrides when upgrading.
+
+## Verify a turn
+
+On the Isaac host, use `isaac turns list --all` to find the turn ID.
+Substitute the actual crew and turn ID in this example.
+
+```sh
+isaac agenda receipts engineer tide
+```
+
+The local command prints an EDN vector. Each confirmed open promise has
+a receipt with `:status :saved`, `:turn` and `:id`. Identical retries appear
+once. The output omits the action, trigger and recipient. Use
+`isaac agenda list engineer` privately to check what each ID represents.
+
+Agenda checks the saved file against the request before it returns the ID.
+The local command checks saved identities and the original turn again. An
+empty vector means there are no matching open promises. If verification
+fails, inspect local storage and the original turn before retrying. A turn
+that has been removed cannot corroborate an existing promise.
+
+Treat chat text as a claim. The host does not send receipts into shared
+channels or make a second model call. A receipt confirms storage only.
+It cannot establish that a reminder will fire or a message will arrive.
 
 ## Inspect open promises
 

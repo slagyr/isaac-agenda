@@ -6,7 +6,7 @@
  :handbook "isaac/agenda/handbook.md"
  :isaac.agent/system-sections {:agenda-capture {:factory isaac.agenda.guidance/section}}
  :isaac.agent/tools {:agenda/record {:factory isaac.agenda.capture/record-tool}}
- :isaac/cli {:agenda {:usage "agenda list <crew>"
-                      :summary "List open promises for one crew member"
+ :isaac/cli {:agenda {:usage "agenda list <crew> | agenda receipts <crew> <turn>"
+                      :summary "Inspect open promises and verify receipts for a turn"
                       :local-only true
                       :namespace isaac.agenda.cli}}}

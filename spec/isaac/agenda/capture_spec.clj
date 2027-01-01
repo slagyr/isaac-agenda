@@ -2,25 +2,12 @@
   (:require
     [clojure.java.io :as io]
     [isaac.agenda.capture :as sut]
-    [isaac.agent.tool.registry :as registry]
+    [isaac.agenda.capture-fixture :refer [call! host install! request turn]]
     [isaac.agent.turn.store :as turns]
     [isaac.foundation.fs :as fs]
     [isaac.foundation.nexus :as nexus]
     [isaac.foundation.logger :as log]
     [speclj.core :refer [around describe it should should= should-not should-not-contain should-throw]]))
-
-(def turn {:id "tide-1" :session "bridge" :from {:kind :crew :id "lookout"}
-           :for {:kind :contact :id "cordelia" :authenticated true :name "Captain"}
-           :input "Unrelated private conversation"})
-(def host {:caller-crew "engineer" :request-id "tide-1" :session-key "bridge"})
-(def request {"what" "Call the chandlery" "when" "2030-05-14T16:00:00Z"})
-
-(defn call! [args context]
-  (registry/execute "agenda__record" args #{"agenda__record"} nil nil {:host-context context}))
-
-(defn install! [filesystem root]
-  (turns/submit! (turns/file-store filesystem root) turn)
-  (registry/register! (assoc (sut/record-tool {}) :name "agenda__record")))
 
 (describe "Agenda capture"
   (around [it]

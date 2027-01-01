@@ -4,7 +4,8 @@ Agenda records a crew member's outstanding promises outside session transcripts.
 It provides tool-specific guidance, in-turn capture and local inspection. It has no
 background worker, delivery mechanism or automatic model check.
 
-See the [handbook](resources/isaac/agenda/handbook.md) for the operator command,
+Verify saved promises locally with `isaac agenda receipts <crew> <turn>`.
+See the [handbook](resources/isaac/agenda/handbook.md) for operator commands,
 tool policy and limitations.
 
 ## Development

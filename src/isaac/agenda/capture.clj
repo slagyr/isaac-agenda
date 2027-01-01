@@ -40,24 +40,8 @@
     (try
       (fs/spit filesystem temp (pr-str record))
       (fs/move filesystem temp path)
-      (when-not (fs/file? filesystem path)
-        (throw (ex-info "Could not publish Agenda record" {})))
       (finally
         (when (fs/exists? filesystem temp) (fs/delete filesystem temp))))))
-
-(defn- save! [filesystem root {:keys [owner turn session what] :as entry}]
-  ;; Serialize with turn writes across processes. Only the final .edn is visible to readers.
-  (let [key-data (pr-str [owner session turn what (:when entry)])
-        id       (str (UUID/nameUUIDFromBytes (.getBytes key-data "UTF-8")))
-        path     (str (directory root owner) "/" id ".edn")]
-    (turns/with-turn-lock root
-      (fn []
-        (if (fs/file? filesystem path)
-          (let [prior (read-entry filesystem path owner)]
-            (when-not (= entry (select-keys prior (keys entry)))
-              (throw (ex-info "Conflicting capture" {}))))
-          (publish! filesystem path (assoc entry :id id :state :open :created-at (str (Instant/now)))))
-        id))))
 
 (defn- text-field [limit]
   {:type :string :validate #(and (string? %) (not (str/blank? %)) (<= (count %) limit))})
@@ -77,26 +61,62 @@
                (string? (:id party)) (not (str/blank? (:id party))))
       (select-keys party [:kind :id :authenticated]))))
 
+(defn- entry-id [{:keys [owner session turn what] :as entry}]
+  (let [key-data (pr-str [owner session turn what (:when entry)])]
+    (str (UUID/nameUUIDFromBytes (.getBytes key-data "UTF-8")))))
+
+(defn- receipt [{:keys [id turn]}]
+  {:status :saved :id id :turn turn})
+
+(defn- matching-turn? [entry turn]
+  (and (some? (:recipient entry))
+       (= (:turn entry) (:id turn))
+       (= (:session entry) (:session turn))
+       (= (:recipient entry) (beneficiary turn))))
+
+(defn receipts [filesystem root crew turn-id]
+  (segment! turn-id)
+  (turns/with-turn-lock root
+    (fn []
+      (let [turn (turns/read-turn (turns/file-store filesystem root) turn-id)
+            entries (filter #(= turn-id (:turn %)) (open-promises filesystem root crew))]
+        (mapv (fn [entry]
+                (when-not (and (matching-turn? entry turn)
+                               (= (:id entry) (entry-id entry))
+                               (inputs (select-keys entry [:what :when])))
+                  (throw (ex-info "Cannot verify Agenda receipt" {})))
+                (receipt entry))
+              entries)))))
+
+(defn- save! [filesystem root entry]
+  (let [id (entry-id entry)
+        path (str (directory root (:owner entry)) "/" id ".edn")
+        expected (assoc entry :id id :state :open)]
+    (when-not (fs/file? filesystem path)
+      (publish! filesystem path (assoc expected :created-at (str (Instant/now)))))
+    ;; Verify the final file on first publication and on every retry.
+    (let [saved (read-entry filesystem path (:owner entry))]
+      (when-not (= expected (select-keys saved (keys expected)))
+        (throw (ex-info "Conflicting capture" {})))
+      {:result id :isaac.agenda/receipt (receipt saved)})))
+
 (defn- capture! [args]
   (let [owner (segment! (get args "caller_crew"))
         turn-id (segment! (get args "request_id"))
         session (get args "session_key")
         filesystem (fs/instance)
         root (loader/root)
-        turn (when (and (seq root) (string? session) (not (str/blank? session)))
-               (turns/read-turn (turns/file-store filesystem root) turn-id))
-        recipient (beneficiary turn)
         fields (inputs (dissoc args "caller_crew" "request_id" "session_key"))]
-    (cond
-      (not (and recipient (= session (:session turn)) (= turn-id (:id turn))))
-      {:isError true :error "Agenda requires a matching turn with an identified recipient."}
-
-      (nil? fields)
+    (if-not fields
       {:isError true :error "Supply only a specific action (what) and a time or condition (when)."}
-
-      :else
-      {:result (save! filesystem root (assoc fields :owner owner :session session
-                                             :turn turn-id :recipient recipient))})))
+      (turns/with-turn-lock root
+        (fn []
+          (let [turn (when (and (seq root) (string? session) (not (str/blank? session)))
+                       (turns/read-turn (turns/file-store filesystem root) turn-id))
+                entry (assoc fields :owner owner :session session :turn turn-id :recipient (beneficiary turn))]
+            (if (matching-turn? entry turn)
+              (save! filesystem root entry)
+              {:isError true :error "Agenda requires a matching turn with an identified recipient."})))))))
 
 (defn record-tool [_]
   {:description "Record one accepted promise to the current beneficiary that survives this turn. Supply the concrete action and its time or trigger. Returns a receipt only. This cannot schedule, send or execute work."

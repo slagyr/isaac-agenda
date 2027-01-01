@@ -16,7 +16,7 @@
     (let [sections (contribution [:agenda/record] nil)
           text (:text (first sections))]
       (should= 1 (count sections))
-      (doseq [term ["agenda__record" "what" "when" "standing restrictions" "observe" "receipt" "Tracking:" "unconfirmed"]]
+      (doseq [term ["agenda__record" "what" "when" "standing restrictions" "observe" "receipt" "Never send a confirmation in parallel" "unconfirmed"]]
         (should-contain term text))))
 
   (it "lets a crew replace the Markdown without granting access"

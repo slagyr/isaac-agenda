@@ -5,15 +5,19 @@
     [isaac.foundation.config.root :as root]
     [isaac.foundation.fs :as fs]))
 
-(def ^:private usage "Usage: isaac agenda list <crew>")
+(def ^:private usage "Usage: isaac agenda list <crew> | isaac agenda receipts <crew> <turn>")
 
 (defmethod cli/run :agenda [_ {:keys [_raw-args] :as opts}]
-  (let [[command crew] _raw-args]
+  (let [[command crew turn] _raw-args
+        read-agenda (case [command (count _raw-args)]
+                      ["list" 2] #(capture/open-promises (fs/instance) (root/default-root opts) crew)
+                      ["receipts" 3] #(capture/receipts (fs/instance) (root/default-root opts) crew turn)
+                      nil)]
     (cond
       (#{"--help" "-h"} command) (do (println usage) 0)
-      (and (= "list" command) (= 2 (count _raw-args)))
+      read-agenda
       (try
-        (prn (capture/open-promises (fs/instance) (root/default-root opts) crew))
+        (prn (read-agenda))
         0
         (catch Exception _
           (binding [*out* *err*] (println "Cannot read this crew's agenda." usage))
