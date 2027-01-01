@@ -264,3 +264,21 @@ short `:finding`. For other operations require `:done? true`. A recorded
 success blocks replay of the same effect. Pending or uncertain operations
 freeze the account for operator inspection. An interrupted operation may
 have happened even if its result was lost.
+
+## Helping another crew member
+
+Use `assignments/share!` only after the owner explicitly selects the task,
+evidence snippets, helper, goal revision and handoff deadline (`:by`).
+The host authenticates both parties, checks the original requester's
+permission, and supplies current `:active?` and `:authorized?` functions.
+Check the latter against the exact assignment on every access.
+`view!` exposes only the task, snippets and deadline. Route helper calls
+through `work!` with the owner's policy. Only model calls are supported.
+The helper has no independent authority to act.
+
+Use `revoke!` as the owner. Already disclosed information cannot be
+recalled. Use `status` to identify missed or retired handoffs. A finding
+accepted by `complete!` is private to the owner. An optional `:notify!`
+callback receives only the event type and assignment ID after persistence.
+Observers may miss notifications and should consult durable status.
+The owner retains responsibility for verification and delivery.
