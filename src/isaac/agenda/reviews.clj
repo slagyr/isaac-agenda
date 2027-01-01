@@ -2,14 +2,13 @@
   "Review dates invite consideration only. An offer records request assembly, never delivery."
   (:require [isaac.agenda.goals :as goals]
             [isaac.agenda.journal :as journal]
-            [isaac.agenda.manage :as manage]
             [isaac.agenda.wakes :as wakes])
   (:import (java.time Clock Instant)))
 
 (def ^:dynamic *clock* (Clock/systemUTC))
 
 (defn open-plans [crew]
-  (filterv #(and (= :open (:state %)) (manage/standalone? crew %)) (goals/list-goals crew)))
+  (filterv #(and (= :open (:state %)) (goals/standalone? crew %)) (goals/list-goals crew)))
 
 (defn due [state plans now]
   (sort-by :at

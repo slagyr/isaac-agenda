@@ -3,6 +3,7 @@
   (:require [clojure.set :as set]
             [clojure.string :as str]
             [isaac.agenda.goals :as goals]
+            [isaac.agenda.review-reply :as reply]
             [isaac.agenda.reviews :as reviews]
             [isaac.agenda.policy :as policy]
             [isaac.agent.turn.store :as turns]
@@ -45,12 +46,13 @@
   (let [text (str "Open crew goal — " outcome "\nWait condition — " wake)]
     (when (<= (count text) 512) text)))
 
-(defn- select-note [crew request-id topic review?]
+(defn- select-note [crew turn topic review?]
   (let [plans (reviews/open-plans crew)
         match (when (seq topic) (strongest plans topic))]
     (when (not= ::ambiguous match)
-      (or (when (and review? (seq plans))
-            (reviews/offer! crew request-id (if match [match] plans)))
+      (or (when (and (nil? match) (seq plans)) (reply/bind! crew turn plans))
+          (when (and review? (seq plans))
+            (reviews/offer! crew (:id turn) (if match [match] plans)))
           (some-> match reminder)))))
 
 (defn- lookup [root crew host channels]
@@ -58,8 +60,8 @@
     (when (and (direct? turn) (string? input) (not (str/blank? input)))
       (let [topic (terms input)
             review? (and (#{:cli :lido} (:kind origin)) (true? (get channels (:kind origin))))]
-        (when (or review? (seq topic))
-          (select-note crew (:request-id host) topic review?))))))
+        (when (or review? (seq topic) (#{:imessage :gchat} (:kind origin)))
+          (select-note crew turn topic review?))))))
 
 (defn note [{:keys [crew] :as host}]
   (try

@@ -345,6 +345,38 @@ shows `:unknown`. Check the destination before arranging another
 review. Neither delivery nor an ambiguous reply authorizes work or
 changes the plan. Agree on a different review instant to check in again.
 
+### Reply to a review
+
+With `:crew-goals true`, `:goal-awareness true` and `agenda__manage`
+available, the crew can recognize a possible reply across conversations
+and restarts. This works for new direct reminders the comm confirmed
+after the upgrade. Earlier reminders have no matching receipt.
+
+For 24 hours after confirmation, the first eligible direct message from
+the configured iMessage handle or authenticated Google Chat DM can
+receive a generic hint. An explicit Google Chat thread reply must match
+the reminder's thread marker. Groups and forwarded turns are excluded.
+A named goal that matches by topic takes precedence. An unrelated
+message can use up the hint, so name the goal if the crew needs help.
+Retrying the same turn preserves the link.
+
+The hint contains no plan details. The review journal stores fingerprints
+for matching the route, the plan revision, timing and a turn reference.
+It omits the address and message text. During that turn the crew can use
+`agenda__manage` with `{"op":"review"}` to inspect the live plan. Agenda
+rechecks the destination, permissions, date and revision. A changed,
+closed or expired review cannot be looked up this way.
+
+Matching needs no extra model call, sends no message and grants no
+permission. The crew still needs to establish intent and authority.
+
+- “What were we planning?” asks for an explanation, subject to audience limits.
+- “Yes” or “let’s do it” needs clarification. Agenda also blocks common
+  ambiguous acknowledgments from changing goals through the management tool.
+- “Check back on May 21 at noon” can change the review date alone once
+  the time zone and intent are clear. The existing wait remains in force.
+- “Cancel the inspection goal” can close that goal after the usual checks.
+
 ### Local operator commands
 
 Run `isaac agenda goals engineer` on the host to see private plans, their

@@ -5,6 +5,7 @@
             [isaac.agenda.goals :as goals]
             [isaac.agenda.journal :as j :refer [require!]]
             [isaac.agenda.policy :as policy]
+            [isaac.agenda.review-reply :as reply]
             [isaac.agent.turn.store :as turns]
             [isaac.foundation.config.loader :as loader]
             [isaac.foundation.fs :as fs]))
@@ -33,18 +34,11 @@
         context)
       (do
         (require! (true? crew-goals))
-        (goals/check-turn! disk root crew host)
-        {:crew crew}))))
-
-(defn standalone? [crew work]
-  (and (= crew (:owner work))
-       (not (:handoff work)) (empty? (:commitments work))
-       (empty? (:needs work)) (empty? (:inputs work))
-       (some? (:turn (first (:history work))))))
+        {:crew crew :turn (goals/check-turn! disk root crew host)}))))
 
 (defn- visible? [context work]
   (let [{:keys [turn session]} (first (:history work))]
-    (and (standalone? (:crew context) work)
+    (and (goals/standalone? (:crew context) work)
          (or (nil? (:principal context)) (owner-turn? context turn session false)))))
 
 (defn- summary [work]
@@ -92,24 +86,34 @@
       (fn []
         (let [context (access! crew host)
               works (goals/list-goals crew)]
-          (if (= "list" op)
-            (page context works params)
+          (case op
+            "list" (page context works params)
+            "review"
+            (do
+              (require! (and (= #{:op} (set (keys params))) (:turn context)
+                             (true? (:goal-awareness (policy/goal-access crew)))))
+              (let [plans (filter #(and (= :open (:state %)) (visible? context %)) works)
+                    work (reply/linked-plan crew (:turn context) plans)]
+                (require! work)
+                (view work)))
             (let [work (some #(when (= id (:id %)) %) works)]
               (require! (and work (visible? context work)))
               (if (= "show" op)
                 (do (require! (= #{:op :id} (set (keys params)))) (view work))
-                (view (goals/submit! crew (command params work) host))))))))))
+                (do (require! (reply/change-allowed? crew (:turn context) work))
+                    (view (goals/submit! crew (command params work) host)))))))))))
 
 (defn tool [_]
   (let [text {:type "string" :minLength 1 :maxLength 4096}]
     {:description (str "Manage your own standalone crew goals across conversations. list returns active goals, closed=true selects closed ones. "
+                       "review with no arguments inspects the reminder linked to this turn. "
                        "show by id for criteria and progress. Changes require id and current revision. "
                        "revise changed plan fields with decision. pause, resume or cancel with decision. "
                        "evidence requires an exact criterion and finding. verify only after all checks pass.")
      :context #{:caller-crew :session-key :request-id}
      :log-arguments? false
      :parameters {:type "object" :additionalProperties false :required ["op"]
-                  :properties {"op" {:type "string" :enum ["list" "show" "revise" "pause" "resume" "cancel" "evidence" "verify"]}
+                  :properties {"op" {:type "string" :enum ["list" "review" "show" "revise" "pause" "resume" "cancel" "evidence" "verify"]}
                                "id" text "revision" {:type "integer" :minimum 1}
                                "offset" {:type "integer" :minimum 0} "closed" {:type "boolean"}
                                "outcome" text "done-when" {:type "array" :minItems 1 :items text}
