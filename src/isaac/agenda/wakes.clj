@@ -112,8 +112,8 @@
     (if (keyword? claim) claim
         (let [[entry {:keys [attempt key]}] claim
               outcome (try
-                        (if (and (true? ((:allowed? host) entry))
-                                 (not (c/reached? ((:now host)) (:useful-until entry))))
+                        (if (and (not (c/reached? ((:now host)) (:useful-until entry)))
+                                 (true? ((:allowed? host) entry)))
                           ((:send! host) entry key)
                           :retry)
                         (catch Exception _ :unknown))]

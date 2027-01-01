@@ -17,7 +17,7 @@
           tool (get-in manifest [:isaac.agent/tools :agenda/record :factory])]
       (should= :isaac.agenda (:id manifest))
       (should (module/module? ((requiring-resolve (:factory manifest)))))
-      (should= #{:agenda/record :agenda/goal :agenda/handoff :agenda/manage} (set (keys (:isaac.agent/tools manifest))))
+      (should= #{:agenda/record :agenda/goal :agenda/handoff :agenda/manage :agenda/reminder} (set (keys (:isaac.agent/tools manifest))))
       (should= #{"what" "when"} (set (get-in ((requiring-resolve tool) {}) [:parameters :required])))
       (should (get-in manifest [:isaac/cli :agenda :local-only]))))
 

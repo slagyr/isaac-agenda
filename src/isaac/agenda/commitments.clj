@@ -21,11 +21,16 @@
       (require! (= 1 (count offsets)))
       (str (.toInstant local (first offsets))))))
 
+(defn- original [crew state id]
+  ;; Timed reminders are published in the same journal event as their clock wake.
+  (or (state [:reminder id])
+      (let [filesystem (fs/instance) root (loader/root)
+            base (some #(when (= id (:id %)) %) (capture/originals filesystem root crew))]
+        (require! (and base (capture/verified? (turns/file-store filesystem root) base)))
+        base)))
+
 (defn current [crew state id]
-  (let [filesystem (fs/instance) root (loader/root)
-        base (some #(when (= id (:id %)) %) (capture/originals filesystem root crew))]
-    (require! (and base (capture/verified? (turns/file-store filesystem root) base)))
-    (capture/effective state base)))
+  (capture/effective state (original crew state id)))
 
 (defn find! [crew id] (current crew (j/state crew) id))
 
@@ -66,13 +71,14 @@
     (fn [state]
       (let [entry (current crew state id)
             update (transition entry cmd host)]
-        (require! (not (#{:started :unknown} (get-in state [[:delivery id] :state]))))
+        (require! (not (and (state [:reminder id]) (= :revise (:op cmd)))))
+        (require! (not (capture/uncertain? state id)))
         [{[:promise id] update} (merge (apply dissoc entry dates) update)]))))
 
 (defn history [crew id]
   (let [root (loader/root)]
     (turns/with-turn-lock root
       (fn []
-        (into [(current crew {} id)]
+        (into [(assoc (original crew (j/state crew) id) :revision 1)]
               (keep #(get-in % [:changes [:promise id]]))
               (j/events (fs/instance) root crew))))))

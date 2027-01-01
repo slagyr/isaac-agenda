@@ -4,12 +4,14 @@
  :description "Track private goals and crew promises across sessions."
  :factory isaac.foundation.module.protocol/module
  :handbook "isaac/agenda/handbook.md"
- :isaac.agent/system-sections {:agenda-manage {:factory isaac.agenda.guidance/manage}
+ :isaac.agent/system-sections {:agenda-reminder {:factory isaac.agenda.guidance/reminder}
+                               :agenda-manage {:factory isaac.agenda.guidance/manage}
                                :agenda-capture {:factory isaac.agenda.guidance/section}
                                :agenda-handoff {:factory isaac.agenda.guidance/handoff}}
  :isaac.agent/turn-context {:agenda {:factory isaac.agenda.awareness/note
                                      :requires-tool "agenda__manage"}}
- :isaac.agent/tools {:agenda/manage {:factory isaac.agenda.manage/tool}
+ :isaac.agent/tools {:agenda/reminder {:factory isaac.agenda.reminders/tool}
+                     :agenda/manage {:factory isaac.agenda.manage/tool}
                      :agenda/record {:factory isaac.agenda.capture/record-tool}
                      :agenda/goal {:factory isaac.agenda.goals/goal-tool}
                      :agenda/handoff {:factory isaac.agenda.handoff/tool}}
@@ -19,7 +21,14 @@
  {:agenda
   {:schema
    {:type :map :schema
-    {:review-delivery
+    {:reminder-delivery
+     {:type :map :key-spec {:type :id}
+      :description "One-time personal reminders with message text. Requires a matching direct request. Off by default."
+      :value-spec {:type :map :schema
+                   {:enabled {:type :boolean}
+                    :comm {:type :id :description "Installed direct messaging slot."}
+                    :to {:type :string :description "One approved direct email handle or international iMessage number."}}}}
+     :review-delivery
      {:type :map :key-spec {:type :id}
       :description "Optional direct review reminders by crew. Off unless enabled. At most one attempt per 24 hours."
       :value-spec {:type :map :schema

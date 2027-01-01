@@ -21,27 +21,33 @@
       "gchat" (when (email? to) {:gchat/to to})
       nil)))
 
-(defn routes [slice]
+(defn configured-routes [slice purpose]
   ;; Nested configuration maps may carry keyword or string crew keys.
   ;; Never pick a destination when both spellings name the same crew.
   (reduce-kv (fn [routes id route]
                (let [crew (if (keyword? id) (name id) id)]
                  (assoc routes crew (when-not (contains? routes crew) route))))
-             {} (:review-delivery slice)))
+             {} (get slice purpose)))
 
-(defn route [crew]
-  (let [config (loader/snapshot "Agenda direct review")
-        {:keys [enabled comm to include-outcome]} (get (routes (:agenda config)) crew)
+(defn routes [slice] (configured-routes slice :review-delivery))
+
+(defn direct-route [crew purpose]
+  (let [config (loader/snapshot "Agenda direct delivery")
+        {:keys [enabled comm to include-outcome]} (get (configured-routes (:agenda config) purpose) crew)
         {:keys [crew-goals lido-owner]} (get-in config [:crew crew :agenda])
         slot (get-in config [:comms comm])
         target (destination (or (:type slot) comm) to)
         record (merge {:comm comm :crew crew :target to} target)]
-    (when (and (true? enabled) (true? crew-goals) (nil? lido-owner)
+    (when (and (true? enabled) (nil? lido-owner)
+               (or (and (= purpose :review-delivery) (true? crew-goals))
+                   (and (= purpose :reminder-delivery) (get-in config [:crew crew])))
                (string? comm) (map? slot) target
                (or (nil? (:crew slot)) (= crew (:crew slot)))
                (allow/allowed? slot record))
       (when-let [channel (registry/comm-for comm)]
         {:channel channel :record record :include? (true? include-outcome)}))))
+
+(defn route [crew] (direct-route crew :review-delivery))
 
 (defn- message [crew plan include?]
   (let [outcome (:outcome plan)
