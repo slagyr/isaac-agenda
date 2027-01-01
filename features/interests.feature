@@ -1,6 +1,5 @@
 Feature: Interests confer no authority
 
-  @wip
   Scenario: Restrictions survive a quiet month
     Given a standing restriction protects the beacon
     When a month passes and the crew broadens the subject

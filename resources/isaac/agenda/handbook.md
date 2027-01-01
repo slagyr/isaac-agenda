@@ -226,3 +226,20 @@ known safe retry. Everything else, including a crash after claim, requires
 inspection. Once the sender has stopped, use `reconcile!` with the exact
 attempt and independently confirmed outcome. No exactly-once guarantee.
 Expired reminders are suppressed. No timers, comms or models start on load.
+
+## Interests and restrictions
+
+A trusted conversation handler can call `interests/create!` with the
+subject and beneficiary ID. Use `edit!` with its ID and revision to change
+the subject or pause it. Record standing restrictions with `restrict!`.
+A note is advisory. A structured `:deny #{:write}` applies across interests
+and requests for that exact resource scope. Only the authenticated principal
+named in `:release-by` may release the rule. Use stable, namespaced IDs.
+
+The host supplies fresh, per-crew operator policy separately, for example
+`{:grants {interest-id {:enabled true :scope "beacon" :effects #{:read}}}}`.
+No entry means no initiative. Derive scope and effect from the actual
+operation. For requested work the host authenticates the original requester
+and supplies allowed pairs in `:requested`, e.g. `#{["beacon" :read]}`.
+Never pass model claims through as policy. Pausing blocks initiative.
+The host still checks approval and budget before acting.
