@@ -61,6 +61,79 @@ a person read it. An in-flight or uncertain delivery appears as
 `:delivery :unknown`. Automatic retries and changes stop. Inspect the
 comm before using the host reconciliation API described below.
 
+## Event reminders
+
+A direct requester can ask for a message when a specific job finishes or
+when the crew verifies a goal. Start with the personal reminder setup
+above. Each source is optional. An empty route offers neither source.
+Enable only the events this recipient may know about.
+
+```clojure
+{:crew {:engineer {:agenda {:crew-goals true}}}
+ :agenda {:reminder-delivery
+          {:engineer {:enabled true :comm "phone" :to "+12025550123"
+                      :jobs {"launch-42" "Preview deployment 42 finishes"}
+                      :goal-events true}}}}
+```
+
+### Job completion
+
+Give each run a unique, single-use ID. Use 1–128 ASCII letters, digits,
+dots, underscores or hyphens, starting with a letter or digit. Supply a
+short description of up to 160 characters safe for the direct requester.
+Configure the job only once a trusted local runner can report its
+completion. From that runner's completion hook on the same Isaac root,
+run this command when the job actually finishes.
+
+```sh
+isaac agenda signal engineer launch-42
+```
+
+The command records a durable fact for that crew. It accepts no message,
+result or destination. Repeated signals for the same run coalesce, even
+after restart. A run that ended before anyone subscribed cannot be
+watched retroactively. Keep the ID and description stable through delivery.
+Removing the source suspends outstanding reminders. Restoring it can
+release them. Never reuse the ID for another deployment.
+
+The operator must connect that hook. Agenda does not monitor a deployment
+provider. The local command trusts callers with access to the installation,
+including processes with shell access. No chat tool can signal a job.
+Use a trusted host and restrict shell access where assurance matters.
+Completion alone says nothing about success. For example, ask for a
+reminder to check the result.
+
+### Goal verification
+
+With `:goal-events true` and crew goals enabled, the requester can watch an
+open standalone goal created from their own direct channel and handle.
+The originating turn must still be available. Evidence alone, a review
+date or a pause cannot trigger delivery. Agenda checks the durable
+verification record even after a restart. Moving a review date does not
+invalidate the watch. Cancelling the goal or changing its outcome or
+completion criteria closes the outdated reminder as missed on the next
+eligible check. Agree on a new reminder for a new plan.
+
+### Asking for a reminder
+
+First call `agenda__reminder` with `{"op":"events"}`. Pick one exact
+source from the current result and clarify ambiguity. If no source
+matches, explain the limitation. Do not guess an ID or time.
+
+```json
+{"op":"watch","event":"job-finished","match":"launch-42","what":"Check the preview deployment result"}
+```
+
+For `goal-verified`, also supply the goal revision from the events list.
+Both accept an optional `useful-until` timestamp with an offset. Use
+`list` to inspect subscriptions and `cancel` with the **reminder's** ID
+and revision to withdraw one. To switch events, cancel and create a new
+watch. Only timed reminders support `reschedule`.
+
+The normal one-minute check delivers the saved text without another
+model call. The same delivery, expiry and uncertainty rules apply as for
+timed reminders. No signal starts work or grants permission to act.
+
 ## Enable capture
 
 Load `:isaac.agenda` alongside its pinned Isaac Agent dependency. Earlier
