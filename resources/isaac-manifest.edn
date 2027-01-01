@@ -7,7 +7,31 @@
  :isaac.agent/system-sections {:agenda-capture {:factory isaac.agenda.guidance/section}}
  :isaac.agent/tools {:agenda/record {:factory isaac.agenda.capture/record-tool}
                      :agenda/goal {:factory isaac.agenda.goals/goal-tool}}
- :isaac/cli {:agenda {:usage "agenda list <crew> | receipts <crew> <turn> | goals <crew> | goal <crew>"
+ :isaac.config/schema
+ {:crew
+  {:schema
+   {:type :map :value-spec
+    {:type :map :schema
+     {:agenda
+      {:type :map :schema
+       {:daily {:type :int :validations [:positive?]}
+        :grants
+        {:type :map :key-spec {:type :string}
+         :value-spec {:type :map :schema
+                      {:enabled {:type :boolean}
+                       :scope {:type :string}
+                       :effects {:type :ignore :set-type? true :validations [:keyword-set?]}
+                       :approval {:type :ignore :set-type? true :validations [:keyword-set?]}
+                       :limit {:type :int :validations [:positive?]}}}}
+        :observers
+        {:type :map :key-spec {:type :string}
+         :value-spec {:type :map :schema
+                      {:enabled {:type :boolean}
+                       :provider {:type :string}
+                       :daily {:type :int :validations [:positive?]}
+                       :input {:type :int :validations [:positive?]}
+                       :output {:type :int :validations [:positive?]}}}}}}}}}}}
+ :isaac/cli {:agenda {:usage "agenda list <crew> | receipts <crew> <turn> | history <crew> <id> | close <crew> | goals <crew> | goal <crew>"
                       :summary "Inspect promises and receipts or manage private goals"
                       :local-only true
                       :namespace isaac.agenda.cli}}}

@@ -1,8 +1,10 @@
 # Isaac Agenda
 
 Agenda tracks a crew member's private goals and outstanding promises across sessions.
-It provides tool-specific guidance, in-turn capture and local inspection. It has no
-background worker, delivery mechanism or automatic model check.
+It provides tool-specific guidance, in-turn capture and local inspection.
+Host APIs support wake events, delivery reconciliation, bounded initiative,
+helper assignments and optional capture checks. The host supplies the scheduler,
+comm and model adapters. None starts automatically.
 
 Inspect plans with `isaac agenda goals <crew>`. See [private goals](resources/isaac/agenda/handbook.md#private-goals)
 for a worked correction and verification example.

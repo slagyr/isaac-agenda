@@ -1,6 +1,7 @@
 (ns isaac.agenda.observation
   "Optional, read-only comparison after final reply generation, before the turn closes."
   (:require [clojure.string :as str]
+            [isaac.agenda.policy :as policy]
             [isaac.agenda.capture :as capture]
             [isaac.agenda.journal :as j :refer [require!]]
             [isaac.agent.turn.store :as turns]
@@ -52,8 +53,8 @@
      :records (saved filesystem root caller-crew store party request-id)}))
 
 (defn- enabled? [{:keys [caller-crew model] :as ctx} {:keys [settings permitted?]}]
-  (when (and settings permitted? (string? model) (not (str/blank? model)))
-    (let [cfg (settings caller-crew model)]
+  (when (and permitted? (string? model) (not (str/blank? model)))
+    (let [cfg ((or settings policy/observer) caller-crew model)]
       (when (and (true? (:enabled cfg)) (string? (:provider cfg))
                  (not (str/blank? (:provider cfg)))
                  (every? pos-int? (map cfg [:daily :input :output]))

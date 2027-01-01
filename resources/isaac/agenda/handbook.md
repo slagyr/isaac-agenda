@@ -309,3 +309,25 @@ They do not apply controls to existing chat, summaries or search. Continue
 to treat ordinary conversation and crew recall as potentially shared.
 Review the access model with the operator before applying changes to
 visibility, migrating legacy scenes or rebuilding indexes.
+
+## Per-crew operator settings
+
+In the crew member's EDN map, add an `:agenda` entry. Replace the sample
+interest key with the ID returned by `interests/create!`. Use the model ID
+of the turn being checked as the observer key.
+
+```clojure
+{:agenda
+ {:daily 8000
+  :grants {"interest-id" {:enabled true :scope "lamp" :effects #{:model :read}
+                          :approval #{:read} :limit 2000}}
+  :observers {"small" {:enabled true :provider "local" :daily 4000
+                       :input 1900 :output 100}}}}
+```
+
+The default resolvers read the current loaded snapshot. Removing a grant
+and reloading takes effect at the next check. A trusted host supplying its
+own policy resolver must include these limits and permissions. It can add
+explicit operation approvals from a separate authenticated source.
+Configuration alone starts no work. The host must still provide its clock,
+authorized adapters, and provider and audience checks.

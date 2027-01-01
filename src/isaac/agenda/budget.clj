@@ -1,6 +1,7 @@
 (ns isaac.agenda.budget
   "Trusted proactive execution boundary. Charge full reservations before dispatch."
-  (:require [isaac.agenda.goals :as goals]
+  (:require [isaac.agenda.policy :as policy]
+            [isaac.agenda.goals :as goals]
             [isaac.agenda.interests :as interests]
             [isaac.agenda.journal :as j :refer [require!]])
   (:import (java.time Instant ZoneOffset)))
@@ -20,7 +21,7 @@
   [crew goal interest host]
   (j/change! crew
     (fn [state]
-      (let [policy ((:policy host)) grant (get-in policy [:grants interest])]
+      (let [policy (policy/current crew host) grant (get-in policy [:grants interest])]
         (goal! crew goal)
         (require! (and (nil? (state [:paying goal])) (pos-int? (:limit grant))
                        (pos-int? (:daily policy)) (true? (:enabled grant))
@@ -46,7 +47,7 @@
 (defn- authorize! [crew state {:keys [goal revision scope effect operation] :as req} host]
   (let [id (account-id state goal)
         account (state [:account id])
-        policy ((:policy host))
+        policy (policy/current crew host)
         interest (:interest account)
         grant (get-in policy [:grants interest])
         approval (:approval grant)]
