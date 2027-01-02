@@ -104,7 +104,7 @@
       (fn [state]
         (let [key [:investigation-notice (:id turn)]
               prior (state key)
-              pending (filter #(= :review (:state %)) (investigations/rows state))
+              pending (filter #(#{:review :approval} (:state %)) (investigations/rows state))
               numbers (if prior
                         (filter prior (map :number pending))
                         (remove #(state [:noticed %]) (map :number pending)))]

@@ -3,6 +3,7 @@
     [clojure.edn :as edn]
     [clojure.tools.cli :as options]
     [isaac.agenda.cli-output :as output]
+    [isaac.agenda.disk-work :as disk]
     [isaac.foundation.cli.common :as common]
     [isaac.agenda.capture :as capture]
     [isaac.agenda.commitments :as commitments]
@@ -10,6 +11,7 @@
     [isaac.agenda.investigations :as investigations]
     [isaac.agenda.investigation-review :as review]
     [isaac.agenda.reviews :as reviews]
+    [isaac.agenda.journal :as journal]
     [isaac.agenda.reminder-events :as events]
     [isaac.foundation.cli.api :as cli]
     [isaac.foundation.config.root :as root]
@@ -36,6 +38,7 @@
        "  investigations <crew> [--pending]        Findings and suggested checks\n"
        "  review <crew> <number> acknowledge | dismiss\n"
        "  review <crew> <number> promote < plan.edn\n"
+       "  cleanup <crew> <number> approve|decline <proposal-id>\n"
        "  signal <crew> <job-run-id>               Record a completed job\n\n"
        "Output defaults to plain text. Use --edn or --json for scripts. Input stays unchanged.\n"
        "Example: isaac agenda list engineer --json"))
@@ -50,7 +53,7 @@
 
 (defmethod cli/run :agenda [_ {:keys [_raw-args] :as opts}]
   (let [{:keys [options arguments errors]} (options/parse-opts _raw-args (cli/option-spec :agenda) :strict true)
-        [command crew turn run-id] arguments
+        [command crew turn run-id proposal] arguments
         run (case [command (count arguments)]
               ["list" 2] #(capture/open-promises (fs/instance) (root/default-root opts) crew)
               ["receipts" 3] #(capture/receipts (fs/instance) (root/default-root opts) crew turn)
@@ -58,7 +61,9 @@
               ["interest" 2] #(investigations/interest! crew (read-command))
               ["failure" 4] #(investigations/report! crew turn run-id *in*)
               ["investigations" 2] #(cond->> (investigations/results crew)
-                                      (:pending options) (filterv (fn [row] (= :review (:state row)))))
+                                      (:pending options) (filterv (fn [row] (#{:review :approval} (:state row)))))
+              ["cleanup" 5] #(let [row (disk/decide! crew turn run-id proposal)]
+                                (investigations/result (journal/state crew) row))
               ["review" 4] #(review/review! crew turn run-id (when (= "promote" run-id) (read-command)))
               ["history" 3] #(commitments/history crew turn)
               ["close" 2] #(commitments/edit! crew (read-command) {:now (str (java.time.Instant/now))})
@@ -84,7 +89,9 @@
         0
         (catch Exception _
           (binding [*out* *err*]
-            (println (if (= "review" command)
+            (println (case command
+                       "cleanup" "Check the pending proposal, approval deadline and current grant."
+                       "review"
                        "Cannot confirm review. Check the number and decision. Promotion requires the same valid plan and an active grant."
                        "Cannot confirm Agenda operation. Check the command, revision and storage.")))
           1))

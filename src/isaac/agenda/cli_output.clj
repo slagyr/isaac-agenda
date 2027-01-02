@@ -47,19 +47,35 @@
     (zero? (mod ms 1000)) (str (quot ms 1000) " seconds")
     :else (str ms " ms")))
 
-(defn- investigation [{:keys [scope run state reason timeout-ms observed-at reported-at
-                              category findings next-action goal spent number reviewed-at follow-up effects limit]}]
+(defn- decisions [crew number proposal]
+  (let [command #(str "isaac agenda cleanup " crew " " number " " % " " (:id proposal))]
+    (lines (field "Decline" (command "decline"))
+           (field "Approve" (command "approve")))))
+
+(defn- investigation [crew {:keys [scope run state reason timeout-ms observed-at reported-at
+                              category findings next-action goal spent number reviewed-at follow-up effects limit
+                              proposal measurement]}]
   (lines (str "#" number "  "
               (if timeout-ms
                 (str "Host execution timeout (" (timeout-limit timeout-ms) ")")
                 (str scope " / " run))
-              " — " (if (= :review state) "ready for review" (str/capitalize (words state))))
+              " — " (case state
+                      :review "ready for review"
+                      :approval "Awaiting approval"
+                      (str/capitalize (words state))))
          (when timeout-ms (field "Run" run))
          (if observed-at (field "Observed" observed-at) (field "Reported" reported-at))
          (when-not timeout-ms (field "Category" (words category)))
+         (when measurement
+           (field "Free space" (str (:free-bytes measurement) " bytes available, "
+                                    (:min-free-bytes measurement) " required")))
+         (when (#{:approval :approved} state)
+           (lines (field "Delete" (str (:path proposal) " (" (:bytes proposal) " bytes)"))
+                  (field "Expires" (:expires-at proposal))))
          (field "Reason" (words reason))
          (when (seq findings) (str/join "\n" (map #(field "Finding" %) findings)))
          (field "Next" next-action)
+         (when (= :approval state) (decisions crew number proposal))
          (field "Reviewed" reviewed-at)
          (field "Goal" goal)
          (field "Follow-up" follow-up)
@@ -73,8 +89,8 @@
 (defn human [[command crew arg run] result options]
   (let [text
         (case command
-          "review" (investigation result)
-          "investigations" (rows result investigation
+          ("cleanup" "review") (investigation crew result)
+          "investigations" (rows result (partial investigation crew)
                                  (str (if (:pending options) "No pending investigations for "
                                           "No investigations for ") crew "."))
           "list" (rows result commitment (str "No open commitments for " crew "."))

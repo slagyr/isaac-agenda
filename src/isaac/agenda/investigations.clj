@@ -1,7 +1,8 @@
 (ns isaac.agenda.investigations
-  "Trusted failure ingress and private, one-shot investigations. No chat turns or repair tools."
+  "Trusted failure ingress and private investigations. Sandbox cleanup requires an exact approval."
   (:require [clojure.string :as str]
             [isaac.agenda.budget :as budget]
+            [isaac.agenda.disk-work :as disk]
             [isaac.agenda.goals :as goals]
             [isaac.agenda.exec-timeouts :as timeouts]
             [isaac.agenda.interests :as interests]
@@ -24,17 +25,30 @@
        (keep (fn [[[type] row]] (when (= :investigation type) row)))
        (sort-by :number)))
 
-(defn- next-action [{:keys [state reason]}]
+(defn- next-action [{:keys [state reason disk? removed?]}]
   (case state
     :queued "Wait for the next daemon check."
     :claimed "Inspect the claim if the worker stopped. Do not replay it automatically."
-    :unknown "Inspect the adapter and token usage before authorizing any more work."
-    :review "Review the findings and decide whether to investigate further. No repair was attempted."
+    :unknown (if disk? "Inspect the sandbox and any .agenda-hold- directory. Do not repeat cleanup."
+                 "Inspect the adapter and token usage before authorizing any more work.")
+    :approval "Review the file and choose approve or decline with the cleanup command."
+    :declined "Cleanup declined. The space goal remains open for manual review."
+    :approved "Awaiting a final permission and file check before cleanup."
+    :verifying "Cleanup recorded. The next check will measure available space again."
+    :review (cond
+              removed? "Cleanup verified. Review space usage before retrying the job."
+              disk? "Space is available. No cleanup was needed. Review the failed job."
+              :else "Review the findings and decide whether to investigate further. No repair was attempted.")
     :acknowledged "Acknowledged. No further action scheduled."
     :dismissed "Dismissed. No further action scheduled."
     :promoting "Retry promotion with the same plan to finish linking the goal."
     :promoted "Inspect the follow-up goal. Promotion does not run any work."
     :blocked (case reason
+               :changed "The target changed. Inspect it before making a new request."
+               :expired "Approval expired. Submit a new report for a fresh measurement."
+               :measurement (str (if removed? "Cleanup recorded. " "No cleanup ran. ")
+                                 "Check sandbox directory access, links and scan limits before reporting again.")
+               :space "Insufficient space. Inspect the workspace manually. No further cleanup will run."
                :budget "Review the remaining allowance before authorizing further analysis."
                :adapter "Check the configured analyzer and its token bounds."
                :approval "Ask the operator for a decision on the requested operation."
@@ -42,7 +56,7 @@
 
 (defn result [state {:keys [goal] :as row}]
   (let [account (state [:account goal])]
-    (assoc (dissoc row :analyzer)
+    (assoc (dissoc row :analyzer :target :disk-policy :phase)
            :next-action (next-action row)
            :spent (:spent account 0) :findings (:findings account []))))
 
@@ -51,7 +65,11 @@
     (mapv #(result state %) (rows state))))
 
 (defn- live [crew row]
-  (policy/matching-source (loader/snapshot "Agenda investigation") crew row))
+  (let [loaded (policy/matching-source (loader/snapshot "Agenda investigation") crew row)]
+    ;; A pending reload cannot extend permission to inspect or change the workspace.
+    (when (and loaded (or (not (:disk? row))
+                          (try (= loaded (disk/current crew row)) (catch Exception _ false))))
+      loaded)))
 
 (defn- permission [state policy scope effect]
   (let [interest (:interest policy)]
@@ -86,7 +104,9 @@
           (if (state k)
             (do (require! (= excerpt (state [:report scope run]))) [nil :duplicate])
             [{[:report scope run] excerpt
-              k (merge (select-keys settings [:interest :analyzer])
+              k (merge (select-keys settings [:interest :analyzer :disk-policy])
+                       (when (and (:disk-policy settings) (= :storage (:category (triage/inspect excerpt []))))
+                         {:disk? true})
                        {:state :queued :number (inc (count (rows state))) :scope scope :run run
                         :reported-at (str (Instant/now))})}
              :queued]))))))
@@ -118,32 +138,46 @@
 
 (defn- key-of [row] [:investigation (:scope row) (:run row)])
 
+(defn- ready [state now row]
+  (cond
+    (#{:queued :approved :verifying} (:state row)) row
+    (and (= :approval (:state row)) (disk/expired? (:proposal row) now)) row
+    (disk/confirmed-removal? state row) (assoc row :state :verifying :removed? true)))
+
 (defn- claim! [crew clock]
   (j/change! crew
     (fn [state]
-      (when-let [row (first (filter #(= :queued (:state %)) (rows state)))]
+      (when-let [row (some (partial ready state (clock)) (rows state))]
         (let [k (key-of row)
-              reason (permission state (live crew row) (:scope row) :read)]
+              reason (if (= :approval (:state row))
+                       :expired
+                       (permission state (live crew row) (:scope row) :read))]
           (if reason
             [{k (assoc row :state :blocked :reason reason)} nil]
-            (let [claimed (assoc row :state :claimed :started-at (str (clock)))]
+            (let [claimed (assoc row :phase (:state row) :state :claimed :started-at (str (clock)))]
               [{k claimed} claimed])))))))
 
 (defn- persist! [crew row attrs]
   (j/change! crew
     (fn [state]
       (let [k (key-of row) current (state k)]
-        (require! (and (= :claimed (:state current)) (= (:started-at row) (:started-at current))))
-        [{k (merge current attrs)} nil]))))
+        ;; Verification may already have claimed the durable cleanup receipt.
+        (when (and (= :claimed (:state current)) (= (:started-at row) (:started-at current))
+                   (= (:phase row) (:phase current)))
+          [{k (merge current attrs)} nil])))))
 
 (def ^:private criterion "Record a failure assessment and a suggested check")
 
 (defn- start! [crew {:keys [scope run interest] :as row} host]
-  (let [outcome (if (:timeout-source row)
-                  (str "Assess the host execution timeout at " (:observed-at row))
-                  (str "Assess the failed " scope " job " run))
+  (let [outcome (cond
+                  (:disk? row) (str "Confirm at least " (get-in row [:disk-policy :min-free-bytes])
+                                    " bytes available for " scope " job " run)
+                  (:timeout-source row) (str "Assess the host execution timeout at " (:observed-at row))
+                  :else (str "Assess the failed " scope " job " run))
         command {:op :create :outcome outcome
-                 :done-when [criterion] :next-action "Check the supplied report within the authorized scope"
+                 :done-when [(if (:disk? row) disk/criterion criterion)]
+                 :next-action (if (:disk? row) "Measure the permitted sandbox directories"
+                                  "Check the supplied report within the authorized scope")
                  :wake "Operator review required for any further action"
                  :review-at ((:now host))}
         id (:id (goals/submit! crew command))]
@@ -173,10 +207,13 @@
         (throw (ex-info "Assessment requires authorization" {:reason reason})))
       (triage/analyze! crew (assoc request :operation "assess-report" :effect :model)
                        host analyzer (:excerpt local) (:finding local)))
-    (goals/submit! crew {:op :evidence :id id :revision 1 :criterion criterion
-                         :uses [] :finding (:finding local)})
-    (goals/submit! crew {:op :verify :id id :revision 1})
-    (persist! crew row {:state :review})))
+    (if (:disk? row)
+      (persist! crew row (disk/advance! crew (assoc row :goal id) host))
+      (do
+        (goals/submit! crew {:op :evidence :id id :revision 1 :criterion criterion
+                             :uses [] :finding (:finding local)})
+        (goals/submit! crew {:op :verify :id id :revision 1})
+        (persist! crew row {:state :review})))))
 
 (defn- stop! [crew row failure]
   (let [state (j/state crew)
@@ -185,7 +222,7 @@
     (persist! crew row
       (if (or (:pending account) (:uncertain account))
         {:state :unknown :reason :inspect}
-        {:state :blocked :reason (if (#{:approval :budget :adapter} reason) reason :denied)}))))
+        {:state :blocked :reason (if (#{:approval :budget :adapter :measurement} reason) reason :denied)}))))
 
 (defn- process! [crew clock]
   (when-let [row (claim! crew clock)]
@@ -194,7 +231,9 @@
                 :guard (fn [state policy request]
                          (nil? (permission state policy (:scope request) :read)))}]
       (try
-        (run-checks! crew row host)
+        (if (= :queued (:phase row))
+          (run-checks! crew row host)
+          (persist! crew row (disk/advance! crew row host)))
         (catch Exception failure (stop! crew row failure))))))
 
 (defn check!

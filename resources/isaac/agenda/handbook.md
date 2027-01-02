@@ -732,8 +732,9 @@ Agenda accepts one report per crew, scope and run ID. Identical retries
 return `:duplicate` in EDN and conflicting reports are rejected. The shared
 daemon scheduler takes one queued investigation per enabled crew per
 minute. No model checks for new work. Each investigation gets one
-assessment goal and one account after authorization. It has no authority
-to remediate, restart services, delegate or send messages.
+goal and one account after authorization. Standard checks are read-only.
+The optional sandbox storage check has a separate local approval step.
+Neither flow restarts services, delegates or sends messages.
 
 Read `isaac agenda investigations engineer` for status, findings,
 token usage and the suggested next action. The command works after
@@ -747,8 +748,11 @@ one of the following values.
   exhausted budget. Local findings survive a blocked model call.
 - `:claimed` means a worker took the report. If interrupted, inspect the
   claim and account. `:unknown` means the result could not be confirmed.
-  Neither state triggers an automatic retry. Review before taking further
-  action. A fresh run ID must represent a genuine new run.
+  Neither state triggers an automatic retry of a side effect. Only a
+  confirmed sandbox cleanup receipt can resume read-only verification.
+  A fresh run ID must represent a genuine new run.
+- Sandbox checks also use `:approval`, `:approved`, `:declined` and
+  `:verifying`. The pending filter includes `:approval` and `:review`.
 - `:acknowledged`, `:dismissed` and `:promoted` record operator decisions.
   `:promoting` indicates that the goal link needs to finish.
 
@@ -763,10 +767,89 @@ printf '%s\n' '{:op :resume :id "interest-id" :revision 2}' |
   isaac agenda interest engineer
 ```
 
+### Sandbox storage checks
+
+Use a private Unix test installation and synthetic files. This workflow
+is off by default. It measures the permitted directories when a trusted
+runner reports a storage error such as `ENOSPC`. It makes no model calls
+and never retries the failed job. A storage goal closes only when a
+measurement meets the free-space requirement.
+
+Create an interest as above. In the following example, replace both
+occurrences of `interest-id`. The workspace is always
+`<root>/agenda-sandbox/<crew>/<scope>/`. Create the selected directories
+before reporting a failure. Keep this tree under the operator's exclusive
+control. Do not use a shared tree where another process can swap paths
+during a scan.
+
+```clojure
+{:agenda {:investigations
+          {:engineer {:enabled true :sources {"preview" "interest-id"}}}}
+ :crew {:engineer
+        {:agenda {:daily 1
+                  :grants {"interest-id"
+                           {:enabled true :scope "preview" :limit 1
+                            :effects #{:read :delete} :approval #{:delete}
+                            :disk {:directories ["build" "cache"]
+                                   :quota-bytes 1048576 :min-free-bytes 524288
+                                   :disposable "cache/expired.tmp"}}}}}}}
+```
+
+For inspection alone, omit `:disposable` and use `:effects #{:read}`
+and `:approval #{}`. Keep the grant free of an analyzer. The positive
+token limits satisfy the common grant schema. Storage operations cost
+zero model tokens.
+
+Agenda sums logical file sizes and ranks the selected top-level directories.
+Available space is the smaller of the volume's usable space and the unused
+portion of the configured quota. This is a local accounting limit. Isaac
+does not set an operating system quota. The scanner reads metadata only.
+Use up to eight distinct lowercase directory names containing letters,
+digits, underscores or hyphens, starting with a letter or digit. Scans
+stop at 4,096 entries or eight directory levels. Missing directories,
+symbolic links, multiply linked files, special files, other devices and
+unsupported metadata stop the check.
+
+The only eligible cleanup is one preconfigured regular `.tmp` file directly
+inside a selected directory. A failure report cannot select a target.
+Agenda proposes removal only when it could free enough space. Inspect
+the proposed path, byte count, ID and expiry locally.
+
+```sh
+isaac agenda investigations engineer --pending
+```
+
+For an investigation in `:approval`, choose **one** of these commands.
+Substitute its number and proposal ID. Local shell access is trusted
+operator access. Keep it private. If you used `isaac --root PATH` for
+inspection, use the same prefix for the decision.
+
+```sh
+isaac agenda cleanup engineer 1 decline PROPOSAL_ID
+isaac agenda cleanup engineer 1 approve PROPOSAL_ID
+```
+
+- A decline leaves the file untouched and the space goal open. An
+  approval is single-use and expires one hour after the proposal.
+- The loaded and on-disk grants must agree before a scan or removal.
+  If a scan is blocked with reason `:measurement`, check directory
+  access, links and scan limits. No further removal is scheduled.
+- The scheduler rechecks the original grant, interest, goal revision,
+  deadline, file identity and available space before removal. If the
+  file changed or removing it would no longer help, cleanup stops.
+- The `:verifying` phase remeasures space on a later tick. A confirmed
+  removal survives restart. If the measurement still falls short the
+  goal stays open. Inspect `isaac agenda goals engineer` and
+  `isaac agenda investigations engineer` for evidence.
+- For `:unknown` or an interrupted claim, inspect the workspace and any
+  private `.agenda-hold-*` directory under the Isaac root. Removal uses
+  an atomic move there and rechecks identity before deletion. A lost
+  confirmation never authorizes another removal.
+
 ### Decide what happens next
 
 Each investigation has a stable number within its crew. List the pending
-findings, then choose **one** action for each number. In this example the
+findings. For each in `:review`, choose **one** action. In this example the
 operator has three separate findings.
 
 ```sh
