@@ -44,6 +44,12 @@ with `isaac agenda investigations <crew>`. A separate [host timeout check](resou
 can record one execution timeout per rolling day without sending messages
 or calling a model.
 
+Use `isaac agenda investigations <crew> --pending` to list findings
+awaiting a decision. Operators can [acknowledge, dismiss or promote a finding](resources/isaac/agenda/handbook.md#decide-what-happens-next).
+A promoted goal shares the assessment's spending account. A [private
+conversation notice](resources/isaac/agenda/handbook.md#mention-pending-investigations-privately)
+can remind the operator without exposing findings.
+
 ## Connecting the host
 
 [Owner handoffs](resources/isaac/agenda/handbook.md#owner-handoffs) require

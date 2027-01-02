@@ -48,27 +48,35 @@
     :else (str ms " ms")))
 
 (defn- investigation [{:keys [scope run state reason timeout-ms observed-at reported-at
-                              category findings next-action goal spent]}]
-  (lines (str (if timeout-ms
+                              category findings next-action goal spent number reviewed-at follow-up effects limit]}]
+  (lines (str "#" number "  "
+              (if timeout-ms
                 (str "Host execution timeout (" (timeout-limit timeout-ms) ")")
                 (str scope " / " run))
-              " — " (if (= :review state) "ready for review" (words state)))
+              " — " (if (= :review state) "ready for review" (str/capitalize (words state))))
          (when timeout-ms (field "Run" run))
          (if observed-at (field "Observed" observed-at) (field "Reported" reported-at))
          (when-not timeout-ms (field "Category" (words category)))
          (field "Reason" (words reason))
          (when (seq findings) (str/join "\n" (map #(field "Finding" %) findings)))
          (field "Next" next-action)
+         (field "Reviewed" reviewed-at)
          (field "Goal" goal)
+         (field "Follow-up" follow-up)
+         (when effects (field "Permission" (str (str/join ", " (sort (map name effects)))
+                                                " (up to " limit " additional tokens)")))
          (field "Model usage" (str spent (if (= 1 spent) " token" " tokens")))))
 
 (defn- rows [items render empty-message]
   (if (seq items) (str/join "\n\n" (map render items)) empty-message))
 
-(defn human [[command crew arg run] result]
+(defn human [[command crew arg run] result options]
   (let [text
         (case command
-          "investigations" (rows result investigation (str "No investigations for " crew "."))
+          "review" (investigation result)
+          "investigations" (rows result investigation
+                                 (str (if (:pending options) "No pending investigations for "
+                                          "No investigations for ") crew "."))
           "list" (rows result commitment (str "No open commitments for " crew "."))
           "history" (rows result #(commitment (assoc % :id arg)) (str "No history for " arg "."))
           "close" (commitment result)

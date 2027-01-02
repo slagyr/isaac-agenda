@@ -8,6 +8,7 @@
     [isaac.agenda.commitments :as commitments]
     [isaac.agenda.goals :as goals]
     [isaac.agenda.investigations :as investigations]
+    [isaac.agenda.investigation-review :as review]
     [isaac.agenda.reviews :as reviews]
     [isaac.agenda.reminder-events :as events]
     [isaac.foundation.cli.api :as cli]
@@ -18,6 +19,7 @@
 (defmethod cli/option-spec :agenda [_]
   [[nil "--edn" "Print one EDN value"]
    [nil "--json" "Print one JSON value"]
+   [nil "--pending" "List only investigations awaiting a decision"]
    ["-h" "--help" "Show this help"]])
 
 (defmethod cli/help :agenda [_]
@@ -31,7 +33,9 @@
        "  reviews <crew>                           Due reviews\n"
        "  interest <crew> < command.edn            Create, pause or resume an interest\n"
        "  failure <crew> <scope> <run> < log.txt   Report a failure\n"
-       "  investigations <crew>                    Findings and suggested checks\n"
+       "  investigations <crew> [--pending]        Findings and suggested checks\n"
+       "  review <crew> <number> acknowledge | dismiss\n"
+       "  review <crew> <number> promote < plan.edn\n"
        "  signal <crew> <job-run-id>               Record a completed job\n\n"
        "Output defaults to plain text. Use --edn or --json for scripts. Input stays unchanged.\n"
        "Example: isaac agenda list engineer --json"))
@@ -53,7 +57,9 @@
               ["signal" 3] #(events/signal! crew turn)
               ["interest" 2] #(investigations/interest! crew (read-command))
               ["failure" 4] #(investigations/report! crew turn run-id *in*)
-              ["investigations" 2] #(investigations/results crew)
+              ["investigations" 2] #(cond->> (investigations/results crew)
+                                      (:pending options) (filterv (fn [row] (= :review (:state row)))))
+              ["review" 4] #(review/review! crew turn run-id (when (= "promote" run-id) (read-command)))
               ["history" 3] #(commitments/history crew turn)
               ["close" 2] #(commitments/edit! crew (read-command) {:now (str (java.time.Instant/now))})
               ["reviews" 2] #(reviews/outstanding crew)
@@ -61,6 +67,8 @@
               ["goal" 2] #(goals/submit! crew (read-command))
               nil)]
     (cond
+      (and (:pending options) (not= "investigations" command))
+      (do (binding [*out* *err*] (println "--pending applies only to investigations.")) 1)
       (and (:edn options) (:json options))
       (do (binding [*out* *err*] (println "Choose either --edn or --json.")) 1)
       (seq errors) (do (binding [*out* *err*] (doseq [error errors] (println error))) 1)
@@ -72,9 +80,12 @@
             (cond
               (:edn options) (prn result)
               (:json options) (common/print-json! result)
-              :else (println (output/human arguments result)))))
+              :else (println (output/human arguments result options)))))
         0
         (catch Exception _
-          (binding [*out* *err*] (println "Cannot confirm Agenda operation. Check the command, revision and storage."))
+          (binding [*out* *err*]
+            (println (if (= "review" command)
+                       "Cannot confirm review. Check the number and decision. Promotion requires the same valid plan and an active grant."
+                       "Cannot confirm Agenda operation. Check the command, revision and storage.")))
           1))
       :else (do (binding [*out* *err*] (println (cli/help :agenda))) 1))))
