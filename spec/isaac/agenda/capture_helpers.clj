@@ -53,7 +53,7 @@
   (nexus/-with-nexus {:root "/ship" :fs (g/get :filesystem)}
     (cli/register-cli-command! (first (:isaac/cli (manifest))))
     (let [run (:run-fn (cli/get-command "agenda"))
-          out (with-out-str (should= 0 (run {:root "/ship" :_raw-args ["list" crew]})))]
+          out (with-out-str (should= 0 (run {:root "/ship" :_raw-args ["list" crew "--edn"]})))]
       (g/assoc! :entries (edn/read-string out)))))
 
 (defn promises! [table]

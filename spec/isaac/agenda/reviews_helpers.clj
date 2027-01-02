@@ -75,8 +75,12 @@
 (defn outstanding! []
   (fresh noon
     (fn []
-      (let [out (with-out-str (should= 0 (cli/run :agenda {:root "/ship" :_raw-args ["reviews" "engineer"]})))
+      (let [out (with-out-str (should= 0 (cli/run :agenda {:root "/ship" :_raw-args ["reviews" "engineer" "--edn"]})))
             rows (edn/read-string out)]
+        (let [text (with-out-str (should= 0 (cli/run :agenda {:root "/ship" :_raw-args ["reviews" "engineer"]})))]
+          (should-contain outcome text)
+          (should-contain noon text)
+          (should-not-contain ":review-at" text))
         (should= [outcome] (mapv :outcome rows))
         (should= noon (:offered-at (first rows)))))))
 

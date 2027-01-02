@@ -1,6 +1,9 @@
 (ns isaac.agenda.cli
   (:require
     [clojure.edn :as edn]
+    [clojure.tools.cli :as options]
+    [isaac.agenda.cli-output :as output]
+    [isaac.foundation.cli.common :as common]
     [isaac.agenda.capture :as capture]
     [isaac.agenda.commitments :as commitments]
     [isaac.agenda.goals :as goals]
@@ -12,8 +15,26 @@
     [isaac.foundation.fs :as fs]
     [isaac.foundation.nexus :as nexus]))
 
-(def ^:private usage
-  "Usage: isaac agenda list <crew> | interest <crew> | failure <crew> <scope> <run> | investigations <crew> | signal <crew> <job-run-id> | receipts <crew> <turn> | history <crew> <id> | close <crew> < command.edn | goals <crew> | reviews <crew> | goal <crew> < command.edn")
+(defmethod cli/option-spec :agenda [_]
+  [[nil "--edn" "Print one EDN value"]
+   [nil "--json" "Print one JSON value"]
+   ["-h" "--help" "Show this help"]])
+
+(defmethod cli/help :agenda [_]
+  (str "Usage: isaac agenda <command> <crew> [arguments] [--edn | --json]\n\n"
+       "  list <crew>                              Open commitments\n"
+       "  receipts <crew> <turn>                   Saved commitment IDs\n"
+       "  history <crew> <id>                      Commitment revisions\n"
+       "  close <crew> < command.edn               Close a commitment\n"
+       "  goals <crew>                             Goals and verification checks\n"
+       "  goal <crew> < command.edn                Create or change a goal\n"
+       "  reviews <crew>                           Due reviews\n"
+       "  interest <crew> < command.edn            Create, pause or resume an interest\n"
+       "  failure <crew> <scope> <run> < log.txt   Report a failure\n"
+       "  investigations <crew>                    Findings and suggested checks\n"
+       "  signal <crew> <job-run-id>               Record a completed job\n\n"
+       "Output defaults to plain text. Use --edn or --json for scripts. Input stays unchanged.\n"
+       "Example: isaac agenda list engineer --json"))
 
 (defn- read-command []
   (let [reader (java.io.PushbackReader. *in*)
@@ -24,8 +45,9 @@
     command))
 
 (defmethod cli/run :agenda [_ {:keys [_raw-args] :as opts}]
-  (let [[command crew turn run-id] _raw-args
-        run (case [command (count _raw-args)]
+  (let [{:keys [options arguments errors]} (options/parse-opts _raw-args (cli/option-spec :agenda) :strict true)
+        [command crew turn run-id] arguments
+        run (case [command (count arguments)]
               ["list" 2] #(capture/open-promises (fs/instance) (root/default-root opts) crew)
               ["receipts" 3] #(capture/receipts (fs/instance) (root/default-root opts) crew turn)
               ["signal" 3] #(events/signal! crew turn)
@@ -39,13 +61,20 @@
               ["goal" 2] #(goals/submit! crew (read-command))
               nil)]
     (cond
-      (#{"--help" "-h"} command) (do (println usage) 0)
+      (and (:edn options) (:json options))
+      (do (binding [*out* *err*] (println "Choose either --edn or --json.")) 1)
+      (seq errors) (do (binding [*out* *err*] (doseq [error errors] (println error))) 1)
+      (:help options) (do (println (cli/help :agenda)) 0)
       run
       (try
         (nexus/-with-nested-nexus {:root (root/default-root opts)}
-          (prn (run)))
+          (let [result (run)]
+            (cond
+              (:edn options) (prn result)
+              (:json options) (common/print-json! result)
+              :else (println (output/human arguments result)))))
         0
         (catch Exception _
           (binding [*out* *err*] (println "Cannot confirm Agenda operation. Check the command, revision and storage."))
           1))
-      :else (do (binding [*out* *err*] (println usage)) 1))))
+      :else (do (binding [*out* *err*] (println (cli/help :agenda))) 1))))

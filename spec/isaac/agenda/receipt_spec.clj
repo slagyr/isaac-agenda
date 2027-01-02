@@ -15,7 +15,7 @@
 (defn- inspect! [status & args]
   (binding [*err* (java.io.StringWriter.)]
     (let [out (with-out-str
-                (should= status (cli/run :agenda {:root "/ship" :_raw-args (into ["receipts"] args)})))]
+                (should= status (cli/run :agenda {:root "/ship" :_raw-args (into ["receipts" "--edn"] args)})))]
       (should-not-contain "chandlery" (str *err*))
       (should-not-contain "cordelia" (str *err*))
       (when (pos? status) (should= "" out))
