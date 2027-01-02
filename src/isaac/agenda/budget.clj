@@ -56,6 +56,7 @@
     (require! (and (= revision (:revision (goal! crew goal)))
                    (= req (select-keys req [:goal :revision :scope :effect :operation :input :cached :output]))
                    (interests/allowed? state policy {:interest interest :scope scope :effect effect})
+                   (or (not (contains? host :guard)) (true? ((:guard host) state policy req)))
                    (set? approval)
                    (or (not (contains? approval effect))
                        (and (set? (:approved policy)) (contains? (:approved policy) req)))))
@@ -76,8 +77,9 @@
             token (str (random-uuid))
             hold {:id id :token token :daily daily :reserved n :request request}]
         (require! (and (not (:pending account)) (not (:uncertain account))
-                       (not (state effect-key))
-                       (<= spent (:limit grant)) (<= used (:daily policy))))
+                       (not (state effect-key))))
+        (when-not (and (<= spent (:limit grant)) (<= used (:daily policy)))
+          (throw (ex-info "Agenda token allowance exceeded" {:reason :budget})))
         [{[:account id] (assoc account :spent spent :pending hold)
           daily used} hold]))))
 

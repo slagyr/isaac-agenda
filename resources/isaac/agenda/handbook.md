@@ -652,6 +652,121 @@ and supplies allowed pairs in `:requested`, e.g. `#{["beacon" :read]}`.
 Never pass model claims through as policy. Pausing blocks initiative.
 The host still checks approval and budget before acting.
 
+## Investigate failed jobs
+
+Agenda can check a failure excerpt submitted by a trusted local runner.
+It looks for storage, memory, timeout, dependency and test failure
+messages, compares the category with up to ten prior reports for the
+same crew, interest and scope, and suggests a check. These are clues.
+A verified assessment leaves the underlying job unchanged. An ordinary
+job completion signal never triggers this workflow.
+
+### Authorize a source
+
+Investigations are off by default. First create a durable interest on the
+same Isaac installation as the daemon.
+
+```sh
+printf '%s\n' '{:op :create :subject "Preview jobs" :party "operator"}' |
+  isaac agenda interest engineer
+```
+
+Copy the returned ID into both places marked `interest-id` below. Merge
+these settings into the installation and reload the configuration.
+The scope in the source map and the grant must match exactly. This
+example permits only the built-in local checks. It consumes zero tokens.
+Both limits must be positive even for a read-only grant.
+
+```clojure
+{:agenda {:investigations
+          {:engineer {:enabled true :sources {"preview" "interest-id"}}}}
+ :crew {:engineer
+        {:agenda {:daily 8000
+                  :grants {"interest-id" {:enabled true :scope "preview"
+                                          :effects #{:read} :approval #{}
+                                          :limit 2000}}}}}}
+```
+
+### Connect a failure hook
+
+In the runner's **failure** hook, pipe a short, sanitized excerpt to
+the command below. Replace `build-42` with a stable identifier for that run.
+The local CLI trusts the caller to report a real failure and select the
+right scope. Restrict shell and installation access accordingly.
+
+```sh
+printf '%s\n' 'Build failed. No space left on device.' |
+  isaac agenda failure engineer preview build-42
+isaac agenda investigations engineer
+```
+
+Use plain text of 1–4096 characters. Remove credentials and personal
+information first. The private journal retains the excerpt. The operator
+summary omits the input field, but a model finding can quote the input.
+Keep summaries private. The runner cannot supply an executable, path,
+model selection, spending allowance or destination through this command.
+
+Agenda accepts one report per crew, scope and run ID. Identical retries
+return `:duplicate` and conflicting reports are rejected. The shared
+daemon scheduler takes one queued investigation per enabled crew per
+minute. No model checks for new work. Each investigation gets one
+assessment goal and one account after authorization. It has no authority
+to remediate, restart services, delegate or send messages.
+
+Read `isaac agenda investigations engineer` for status, findings,
+reserved tokens and the suggested next action. The command works after
+a restart and while investigations are disabled.
+
+- `:queued` waits for the next check. Turning the source off suspends
+  scheduling. Re-enabling the same settings can release queued reports.
+- `:review` means the assessment is ready for operator review.
+- `:blocked` records a denial, required approval, missing adapter or
+  exhausted budget. Local findings survive a blocked model call.
+- `:claimed` means a worker took the report. If interrupted, inspect the
+  claim and account. `:unknown` means the result could not be confirmed.
+  Neither state triggers an automatic retry. Review before taking further
+  action. A fresh run ID must represent a genuine new run.
+
+To pause or resume an interest use its current revision. Each update
+returns the new revision. Pausing prevents new admissions and further
+operations. An operation already dispatched may finish.
+
+```sh
+printf '%s\n' '{:op :pause :id "interest-id" :revision 1}' |
+  isaac agenda interest engineer
+printf '%s\n' '{:op :resume :id "interest-id" :revision 2}' |
+  isaac agenda interest engineer
+```
+
+### Optional bounded model assessment
+
+Adding `:analyzer "local"` and `:effects #{:read :model}` to the grant
+allows one additional assessment by a trusted adapter registered under
+that name. No adapter is selected by default. The ordinary chat model
+is never used implicitly. Only authorize an adapter permitted to receive
+the excerpt. If an effect requires approval, this automatic workflow
+stops for the operator. No text in the job report constitutes approval.
+
+A host module registers its adapter in the running Nexus, for example
+with `isaac.foundation.nexus` aliased as `nexus` and a host implementation
+named `assess!`.
+
+```clojure
+(nexus/register! [:isaac.agenda/analyzers "local"]
+  {:limits {:input 1200 :cached 400 :output 400}
+   :invoke! assess!})
+```
+
+The host must enforce those bounds, including prompt overhead and hidden
+tokens. Refuse unbounded input before contacting a provider. Disable tools,
+fallbacks and automatic retries. The function receives a map of
+`:instructions`, `:excerpt` and `:local` plus the limits map. Treat the
+excerpt as untrusted data. Return actual nonoverlapping `:input`, `:cached`
+and `:output` counts and a nonblank `:finding` of at most 2048 characters.
+Agenda reserves the full sum before dispatch, validates each returned
+count and freezes uncertain results. An adapter must enforce provider
+limits itself because checking a receipt cannot prevent overspending.
+
 ## Proactive spending
 
 Only a trusted host admits an independent goal with `budget/open!`.
@@ -737,5 +852,6 @@ The default resolvers read the current loaded snapshot. Removing a grant
 and reloading takes effect at the next check. A trusted host supplying its
 own policy resolver must include these limits and permissions. It can add
 explicit operation approvals from a separate authenticated source.
-Configuration alone starts no work. The host must still provide its clock,
-authorized adapters, and provider and audience checks.
+For failed-job investigations, the shared scheduler and a trusted
+runner supply the clock and reports. Other integrations supply their
+own clock, adapters, provider and audience checks.
