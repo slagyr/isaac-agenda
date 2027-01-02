@@ -33,6 +33,11 @@ cancel reminders. The daemon delivers the requested text without a model call.
 also wait for verification of the requester's goal or a one-shot job signal
 from a trusted local runner. Each source needs explicit configuration.
 
+[Failed-job investigations](resources/isaac/agenda/handbook.md#investigate-failed-jobs)
+are off by default. A trusted local runner can submit an excerpt for
+read-only checks and an optional bounded assessment. Inspect findings
+with `isaac agenda investigations <crew>`.
+
 ## Connecting the host
 
 [Owner handoffs](resources/isaac/agenda/handbook.md#owner-handoffs) require
