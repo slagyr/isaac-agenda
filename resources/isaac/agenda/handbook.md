@@ -738,6 +738,34 @@ printf '%s\n' '{:op :resume :id "interest-id" :revision 2}' |
   isaac agenda interest engineer
 ```
 
+### Host execution timeouts
+
+Use a dedicated interest for host-wide `exec__run` timeouts. Create it with
+`isaac agenda interest engineer` as above and substitute its ID twice.
+For a crew with other grants, preserve its daily limit and merge the new grant.
+Leave `"exec-timeouts"` out of `:sources` so CLI reports cannot share the route.
+
+```clojure
+{:agenda {:investigations {:engineer {:enabled true :exec-timeouts "interest-id"}}}
+ :crew {:engineer
+        {:agenda {:daily 1
+                  :grants {"interest-id" {:enabled true :scope "exec-timeouts"
+                                          :effects #{:read} :approval #{} :limit 1}}}}}}
+```
+
+On the minute check, Agenda reads at most the last 2 MiB of the active
+`logs/server.log` under the Isaac root. It considers the newest complete
+registry warning from the past 24 hours, including on first activation.
+Checks are best effort. Rotation, high volume or a change in the exact
+warning format can leave gaps. A crew admits at most one timeout per
+rolling 24 hours across restarts. Pausing the interest stops the scan.
+
+Only the timestamp and timeout limit come from the log. The warning
+identifies neither the crew nor the command. Review the private finding
+with `isaac agenda investigations engineer`. Verify whether the process
+finished and what took effect before considering a retry. The collector
+uses no model tokens, sends no notifications and never retries the command.
+
 ### Optional bounded model assessment
 
 Adding `:analyzer "local"` and `:effects #{:read :model}` to the grant

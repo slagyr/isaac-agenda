@@ -23,9 +23,10 @@
    {:type :map :schema
     {:investigations
      {:type :map :key-spec {:type :id}
-      :description "Opt in to bounded investigation of explicitly reported job failures."
+      :description "Opt in to investigating reported jobs or host execution timeouts."
       :value-spec {:type :map :schema
                    {:enabled {:type :boolean}
+                    :exec-timeouts {:type :string :description "Interest ID for host-wide exec__run timeout metadata. Requires an exclusive read-only exec-timeouts grant."}
                     :sources {:type :map :key-spec {:type :string} :value-spec {:type :string}
                               :description "Exact job scopes mapped to existing interest IDs."}}}}
      :reminder-delivery

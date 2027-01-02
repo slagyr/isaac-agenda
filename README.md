@@ -36,7 +36,9 @@ from a trusted local runner. Each source needs explicit configuration.
 [Failed-job investigations](resources/isaac/agenda/handbook.md#investigate-failed-jobs)
 are off by default. A trusted local runner can submit an excerpt for
 read-only checks and an optional bounded assessment. Inspect findings
-with `isaac agenda investigations <crew>`.
+with `isaac agenda investigations <crew>`. A separate [host timeout check](resources/isaac/agenda/handbook.md#host-execution-timeouts)
+can record one execution timeout per rolling day without sending messages
+or calling a model.
 
 ## Connecting the host
 

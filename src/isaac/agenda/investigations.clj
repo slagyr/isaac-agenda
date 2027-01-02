@@ -3,6 +3,7 @@
   (:require [clojure.string :as str]
             [isaac.agenda.budget :as budget]
             [isaac.agenda.goals :as goals]
+            [isaac.agenda.exec-timeouts :as timeouts]
             [isaac.agenda.interests :as interests]
             [isaac.agenda.journal :as j :refer [require!]]
             [isaac.agenda.outbound :as outbound]
@@ -46,18 +47,23 @@
 
 (defn- policy [config crew scope]
   (let [routes (outbound/configured-routes (:agenda config) :investigations)
-        {:keys [enabled sources]} (get routes crew)
-        interest (get sources scope)
+        {:keys [enabled sources exec-timeouts]} (get routes crew)
+        builtin? (and (= timeouts/scope scope) (some? exec-timeouts))
+        interest (if builtin? exec-timeouts (get sources scope))
         settings (get-in config [:crew crew :agenda])
         grant (get-in settings [:grants interest])]
     (when (and (true? enabled) (string? interest) (= scope (:scope grant))
                (pos-int? (:limit grant)) (pos-int? (:daily settings)) (set? (:approval grant)))
-      {:interest interest :analyzer (:analyzer grant)
-       :grants {interest grant} :daily (:daily settings)})))
+      (when (or (not builtin?)
+                (and (not (contains? sources scope)) (= #{:read} (:effects grant))
+                     (nil? (:analyzer grant))))
+        {:interest interest :analyzer (:analyzer grant) :timeout-source builtin?
+         :grants {interest grant} :daily (:daily settings)}))))
 
-(defn- live [crew {:keys [scope interest analyzer]}]
+(defn- live [crew {:keys [scope interest analyzer timeout-source]}]
   (let [current (policy (loader/snapshot "Agenda investigation") crew scope)]
-    (when (and (= interest (:interest current)) (= analyzer (:analyzer current))) current)))
+    (when (and (= interest (:interest current)) (= analyzer (:analyzer current))
+               (= (true? timeout-source) (:timeout-source current))) current)))
 
 (defn- permission [state policy scope effect]
   (let [interest (:interest policy)]
@@ -82,7 +88,7 @@
   (doseq [id [crew scope run]] (j/segment! id))
   (let [settings (ingress-policy crew scope)
         k [:investigation scope run]]
-    (require! (nil? (permission (j/state crew) settings scope :read)))
+    (require! (and (not (:timeout-source settings)) (nil? (permission (j/state crew) settings scope :read))))
     ;; Never wait for stdin with the shared turn lock held.
     (let [excerpt (excerpt! reader)]
       (require! (= settings (ingress-policy crew scope)))
@@ -96,6 +102,31 @@
                        {:state :queued :number (inc (count (rows state))) :scope scope :run run
                         :reported-at (str (Instant/now))})}
              :queued]))))))
+
+(defn- timeout-policy [crew state now]
+  (let [config (loader/snapshot "Agenda timeout source")
+        settings (policy config crew timeouts/scope)
+        last-check (state [:timeout-admission])]
+    (when (and (:timeout-source settings)
+               (nil? (permission state settings timeouts/scope :read))
+               (or (nil? last-check)
+                   (not (.isBefore now (.plusSeconds (Instant/parse last-check) 86400)))))
+      settings)))
+
+(defn- collect! [crew clock cursor]
+  (let [now (clock)]
+    (when-let [settings (timeout-policy crew (j/state crew) now)]
+      (when-let [{:keys [at timeout-ms]} (timeouts/scan! cursor now)]
+        (let [run (str "exec-" (.toEpochMilli at))
+              k [:investigation timeouts/scope run]]
+          (j/change! crew
+            (fn [state]
+              (when (and (= settings (timeout-policy crew state now)) (nil? (state k)))
+                [{[:timeout-admission] (str now)
+                  k {:scope timeouts/scope :run run :timeout-source true :interest (:interest settings)
+                     :reported-at (str now) :observed-at (str at) :timeout-ms timeout-ms
+                     :state :queued :number (inc (count (rows state)))}}
+                 :queued]))))))))
 
 (defn- key-of [row] [:investigation (:scope row) (:run row)])
 
@@ -120,7 +151,10 @@
 (def ^:private criterion "Record a failure assessment and a suggested check")
 
 (defn- start! [crew {:keys [scope run interest] :as row} host]
-  (let [command {:op :create :outcome (str "Assess the failed " scope " job " run)
+  (let [outcome (if (:timeout-source row)
+                  (str "Assess the host execution timeout at " (:observed-at row))
+                  (str "Assess the failed " scope " job " run))
+        command {:op :create :outcome outcome
                  :done-when [criterion] :next-action "Check the supplied report within the authorized scope"
                  :wake "Operator review required for any further action"
                  :review-at ((:now host))}
@@ -129,14 +163,16 @@
     (budget/open! crew id interest host)
     id))
 
-(defn- inspect [crew {:keys [scope run interest number]}]
+(defn- inspect [crew {:keys [scope run interest number timeout-ms]}]
   (let [state (j/state crew)
         excerpt (state [:report scope run])
         previous (->> (rows state)
                       (filter #(and (= scope (:scope %)) (= interest (:interest %))
                                     (< (:number %) number) (:category %)))
                       (take-last 10))]
-    (assoc (triage/inspect excerpt previous) :excerpt excerpt)))
+    (if timeout-ms
+      (timeouts/assess timeout-ms previous)
+      (assoc (triage/inspect excerpt previous) :excerpt excerpt))))
 
 (defn- run-checks! [crew {:keys [scope analyzer] :as row} host]
   (let [id (start! crew row host)
@@ -163,7 +199,7 @@
         {:state :unknown :reason :inspect}
         {:state :blocked :reason (if (#{:approval :budget :adapter} reason) reason :denied)}))))
 
-(defn check! [crew clock]
+(defn- process! [crew clock]
   (when-let [row (claim! crew clock)]
     (let [host {:now #(str (clock))
                 :policy #(live crew row)
@@ -172,3 +208,10 @@
       (try
         (run-checks! crew row host)
         (catch Exception failure (stop! crew row failure))))))
+
+(defn check!
+  ([crew clock] (check! crew clock (atom nil)))
+  ([crew clock cursor]
+   (try
+     (collect! crew clock cursor)
+     (finally (process! crew clock)))))
