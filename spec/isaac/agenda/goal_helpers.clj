@@ -20,7 +20,7 @@
 (defn- read-goals [crew]
   (nexus/-with-nexus {:root "/ship" :fs (g/get :filesystem)}
     (edn/read-string (with-out-str
-                       (should= 0 (cli/run :agenda {:root "/ship" :_raw-args ["goals" crew]}))))))
+                       (should= 0 (cli/run :agenda {:root "/ship" :_raw-args ["goals" crew "--edn"]}))))))
 
 (defn- current [id] (first (filter #(= id (:id %)) (read-goals "engineer"))))
 (defn- departure [] (current (g/get :departure)))

@@ -25,7 +25,7 @@
     [@code out]))
 
 (defn command [args input]
-  (let [[code text] (raw args input)]
+  (let [[code text] (raw (conj args "--edn") input)]
     (should= 0 code)
     (edn/read-string text)))
 

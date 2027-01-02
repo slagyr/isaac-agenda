@@ -28,7 +28,7 @@
   (nexus/-with-nexus {:root "/ship" :fs (g/get :filesystem)}
     (binding [*err* (java.io.StringWriter.)]
       (with-out-str
-        (should= status (cli/run :agenda {:root "/ship" :_raw-args ["receipts" crew turn]}))))))
+        (should= status (cli/run :agenda {:root "/ship" :_raw-args ["receipts" crew turn "--edn"]}))))))
 
 (defn matches! [crew turn]
   (let [records (edn/read-string (inspect crew turn 0))]

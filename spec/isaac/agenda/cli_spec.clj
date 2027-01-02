@@ -23,7 +23,7 @@
 
   (it "applies a single local EDN command and lists the saved goal under the selected root"
     (nexus/-with-nexus {:root "/other" :fs (fs/mem-fs)}
-      (let [run (fn [cmd] (cli/run :agenda {:root "/ship" :_raw-args [cmd "engineer"]}))
+      (let [run (fn [cmd] (cli/run :agenda {:root "/ship" :_raw-args [cmd "engineer" "--edn"]}))
             command {:op :create :outcome "Private repair" :done-when ["Checked"]
                      :next-action "Inspect" :wake "At dawn" :review-at "2030-05-14T16:00:00Z"}
             input (pr-str command)

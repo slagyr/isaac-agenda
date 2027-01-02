@@ -6,6 +6,10 @@ Host APIs support wake events, delivery reconciliation, bounded initiative,
 helper assignments and optional capture checks. The host supplies the scheduler,
 comm and model adapters. None starts automatically.
 
+Agenda commands print human-readable summaries by default. **Scripts that
+parse EDN must now add `--edn`.** Use `--json` for JSON. See
+[command output](resources/isaac/agenda/handbook.md#command-output) for examples.
+
 Inspect plans with `isaac agenda goals <crew>`. See [private goals](resources/isaac/agenda/handbook.md#private-goals)
 for a worked correction and verification example. To manage standalone goals
 across conversations, review the [crew settings and visibility limits](resources/isaac/agenda/handbook.md#manage-crew-goals).

@@ -4,6 +4,27 @@ Agenda is an optional module. An installed crew member can record an accepted
 promise to the party served by the current turn. A promise can stand alone.
 Saving it creates no reminder, permission, scheduled job or outgoing message.
 
+## Command output
+
+Every `isaac agenda` command prints a plain-text summary by default. For
+example, an investigation shows the finding, suggested next check and token
+usage. When the list is empty, the command says so.
+
+```sh
+isaac agenda investigations engineer
+isaac agenda investigations engineer --edn
+isaac agenda investigations engineer --json
+```
+
+**Upgrading scripts** — Add `--edn` to commands that previously read the
+default output as EDN. Use `--json` for JSON. A successful command writes
+one value to stdout. Empty lists produce `[]` in either format. Statuses
+such as `:queued` become strings such as `"queued"` in JSON. Diagnostics
+go to stderr. Passing both flags fails before any changes are made.
+
+The flags select output only. For example, `isaac agenda goal engineer --json < plan.edn` still reads one EDN command. Keep output private in all formats.
+Structured results can include details omitted from the summary.
+
 ## One-time personal reminders
 
 To handle “Remind me tomorrow at noon to return the keys,” add
@@ -184,14 +205,14 @@ Substitute the actual crew and turn ID in this example.
 isaac agenda receipts engineer tide
 ```
 
-The local command prints an EDN vector. Each confirmed open promise has
-a receipt with `:status :saved`, `:turn` and `:id`. Identical retries appear
+The local command shows each saved ID and its turn. Add `--edn` to read
+the receipts with `:status :saved`, `:turn` and `:id`. Identical retries appear
 once. The output omits the action, trigger and recipient. Use
 `isaac agenda list engineer` privately to check what each ID represents.
 
 Agenda checks the saved file against the request before it returns the ID.
 The local command checks saved identities and the original turn again. An
-empty vector means there are no matching open promises. If verification
+empty result means there are no matching open promises. If verification
 fails, inspect local storage and the original turn before retrying. A turn
 that has been removed cannot corroborate an existing promise.
 
@@ -207,8 +228,8 @@ Run this command locally on the Isaac host.
 isaac agenda list engineer
 ```
 
-The command prints an EDN vector of open commitments for that crew member.
-An empty list prints `[]`. Only explicitly linked handoffs are available
+The command shows each open commitment, its timing, ID and revision.
+Only explicitly linked handoffs are available
 through the owner tool below.
 
 ## Owner handoffs
@@ -411,8 +432,8 @@ or a failed request can leave a reminder unseen.
 
 Run `isaac agenda reviews engineer` locally to see all due standalone
 plans, including ones already offered or too long for a note. This
-read-only list includes the effective review time, `:offered-at` and
-`:fits?`. It works with reminders disabled. A change to the wait alone
+read-only list shows the review time and any prior offer. Use `--edn`
+for the exact `:offered-at` and `:fits?` values. It works with reminders disabled. A change to the wait alone
 does not reset a reminder. Agree on a new review date and revise
 `:review-at` for a later check-in. Pausing or closing removes the goal
 from this list.
@@ -469,7 +490,7 @@ available. Once dispatch begins, Agenda makes no automatic retry for
 that instant, even on a timeout or restart.
 
 Run `isaac agenda reviews engineer` locally to inspect due reviews.
-A `:delivery` of `:sent` means the comm accepted the message. It does
+In EDN, a `:delivery` of `:sent` means the comm accepted the message. It does
 not confirm receipt by a person. An in-flight or unconfirmed attempt
 shows `:unknown`. Check the destination before arranging another
 review. Neither delivery nor an ambiguous reply authorizes work or
@@ -510,7 +531,8 @@ permission. The crew still needs to establish intent and authority.
 ### Local operator commands
 
 Run `isaac agenda goals engineer` on the host to see private plans, their
-IDs, revisions, checks and history. To create or update one, pipe exactly
+IDs, revisions and checks. Add `--edn` or `--json` for the full history.
+To create or update one, pipe exactly
 one EDN map into `isaac agenda goal engineer`. The command prints the saved
 goal. For example, save this plan in a private file named `plan.edn`.
 
@@ -707,15 +729,16 @@ Keep summaries private. The runner cannot supply an executable, path,
 model selection, spending allowance or destination through this command.
 
 Agenda accepts one report per crew, scope and run ID. Identical retries
-return `:duplicate` and conflicting reports are rejected. The shared
+return `:duplicate` in EDN and conflicting reports are rejected. The shared
 daemon scheduler takes one queued investigation per enabled crew per
 minute. No model checks for new work. Each investigation gets one
 assessment goal and one account after authorization. It has no authority
 to remediate, restart services, delegate or send messages.
 
 Read `isaac agenda investigations engineer` for status, findings,
-reserved tokens and the suggested next action. The command works after
-a restart and while investigations are disabled.
+token usage and the suggested next action. The command works after
+a restart and while investigations are disabled. In EDN, `:state` has
+one of the following values.
 
 - `:queued` waits for the next check. Turning the source off suspends
   scheduling. Re-enabling the same settings can release queued reports.
