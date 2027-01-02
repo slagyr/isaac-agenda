@@ -749,6 +749,8 @@ one of the following values.
   claim and account. `:unknown` means the result could not be confirmed.
   Neither state triggers an automatic retry. Review before taking further
   action. A fresh run ID must represent a genuine new run.
+- `:acknowledged`, `:dismissed` and `:promoted` record operator decisions.
+  `:promoting` indicates that the goal link needs to finish.
 
 To pause or resume an interest use its current revision. Each update
 returns the new revision. Pausing prevents new admissions and further
@@ -760,6 +762,84 @@ printf '%s\n' '{:op :pause :id "interest-id" :revision 1}' |
 printf '%s\n' '{:op :resume :id "interest-id" :revision 2}' |
   isaac agenda interest engineer
 ```
+
+### Decide what happens next
+
+Each investigation has a stable number within its crew. List the pending
+findings, then choose **one** action for each number. In this example the
+operator has three separate findings.
+
+```sh
+isaac agenda investigations engineer --pending
+isaac agenda review engineer 1 acknowledge
+isaac agenda review engineer 2 dismiss
+isaac agenda review engineer 3 promote < follow-up.edn
+```
+
+Acknowledging records that you saw a finding. Dismissing records that
+you decided against further investigation. Both close the review and
+preserve the assessment. Run `isaac agenda investigations engineer`
+without the filter for the complete history. Add `--json` or `--edn`
+to any of these commands for scripts.
+
+Only a finding in `:review` accepts a new decision. Repeating a decision
+is safe. Conflicting decisions fail. The full list shows the decision,
+its time and any linked goal. An interrupted promotion can show
+`:promoting`. Retry with the same plan to finish linking the reserved
+goal. Keep that file until you confirm `:promoted`.
+
+### Promote a finding to a goal
+
+Use one EDN map in `follow-up.edn`. This example allows local reads
+and reserves no model tokens.
+
+```clojure
+{:outcome "Identify the storage pressure on the preview runner"
+ :done-when ["Record the quota and the space available"]
+ :next-action "Inspect the quota and free space"
+ :wake "Wait for read-only access to the runner"
+ :review-at "2030-05-14T16:00:00Z"
+ :effects #{:read}
+ :limit 0}
+```
+
+Promotion creates a separate, open goal that depends on the verified
+assessment. Inspect it with `isaac agenda goals engineer`. A trusted
+host must supply any further checks through `budget/execute!`. Promotion
+itself performs no checks, repairs, retries, delegation or delivery.
+
+The original interest, scope and spending account remain in force.
+Choose `#{:read}` with a zero limit or, for a source with an authorized
+analyzer, `#{:read :model}` with a positive limit on **additional** tokens.
+The latter must fit the unused source allowance and the configured daily
+ceiling. Actual attempts also have to fit the remaining daily balance.
+A pause, lost grant, changed source or new approval requirement can stop
+work. The permission applies only to revision 1 of this follow-up goal.
+Revising the plan ends that permission. The original assessment stays
+verified and its evidence remains available.
+
+### Mention pending investigations privately
+
+Notices are off by default. In a private installation, enable the manage
+tool, crew goals and goal awareness as described above. Merge the following
+into the crew member's Agenda settings, choosing only trusted channels.
+
+```clojure
+{:investigation-reviews {:cli true :lido-owner "captain"}}
+```
+
+Here `:lido-owner` inside `:investigation-reviews` selects a named Lido
+token principal. The separate crew-level Agenda `:lido-owner` restriction
+disables shared goal awareness, including these notices. Use `:cli true`
+only if local CLI conversations are private.
+
+A direct turn can receive a short reminder to check pending investigations.
+An existing goal note or due review takes priority. The reminder includes
+no run IDs, excerpts or findings. Agenda groups unseen findings into one
+notice, remembers the offer across restarts and skips reviewed findings.
+An offer records request assembly. It does not prove that the model
+mentioned it or that anyone saw it. No separate model call or outbound
+message is scheduled. Decisions remain local operator commands.
 
 ### Host execution timeouts
 

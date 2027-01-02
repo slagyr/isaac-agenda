@@ -6,7 +6,7 @@
             [isaac.agenda.exec-timeouts :as timeouts]
             [isaac.agenda.interests :as interests]
             [isaac.agenda.journal :as j :refer [require!]]
-            [isaac.agenda.outbound :as outbound]
+            [isaac.agenda.policy :as policy]
             [isaac.agenda.triage :as triage]
             [isaac.foundation.config.loader :as loader]
             [isaac.foundation.fs :as fs])
@@ -19,7 +19,7 @@
     (:pause :resume) (do (require! (= #{:op :id :revision} (set (keys args))))
                          (interests/edit! crew id revision {:paused? (= :pause op)}))))
 
-(defn- rows [state]
+(defn rows [state]
   (->> state
        (keep (fn [[[type] row]] (when (= :investigation type) row)))
        (sort-by :number)))
@@ -30,40 +30,28 @@
     :claimed "Inspect the claim if the worker stopped. Do not replay it automatically."
     :unknown "Inspect the adapter and token usage before authorizing any more work."
     :review "Review the findings and decide whether to investigate further. No repair was attempted."
+    :acknowledged "Acknowledged. No further action scheduled."
+    :dismissed "Dismissed. No further action scheduled."
+    :promoting "Retry promotion with the same plan to finish linking the goal."
+    :promoted "Inspect the follow-up goal. Promotion does not run any work."
     :blocked (case reason
                :budget "Review the remaining allowance before authorizing further analysis."
                :adapter "Check the configured analyzer and its token bounds."
                :approval "Ask the operator for a decision on the requested operation."
                "Check the interest, permissions and current goal before proceeding.")))
 
+(defn result [state {:keys [goal] :as row}]
+  (let [account (state [:account goal])]
+    (assoc (dissoc row :analyzer)
+           :next-action (next-action row)
+           :spent (:spent account 0) :findings (:findings account []))))
+
 (defn results [crew]
   (let [state (j/state crew)]
-    (mapv (fn [{:keys [goal] :as row}]
-            (let [account (state [:account goal])]
-              (assoc (dissoc row :analyzer)
-                     :next-action (next-action row)
-                     :spent (:spent account 0) :findings (:findings account []))))
-          (rows state))))
+    (mapv #(result state %) (rows state))))
 
-(defn- policy [config crew scope]
-  (let [routes (outbound/configured-routes (:agenda config) :investigations)
-        {:keys [enabled sources exec-timeouts]} (get routes crew)
-        builtin? (and (= timeouts/scope scope) (some? exec-timeouts))
-        interest (if builtin? exec-timeouts (get sources scope))
-        settings (get-in config [:crew crew :agenda])
-        grant (get-in settings [:grants interest])]
-    (when (and (true? enabled) (string? interest) (= scope (:scope grant))
-               (pos-int? (:limit grant)) (pos-int? (:daily settings)) (set? (:approval grant)))
-      (when (or (not builtin?)
-                (and (not (contains? sources scope)) (= #{:read} (:effects grant))
-                     (nil? (:analyzer grant))))
-        {:interest interest :analyzer (:analyzer grant) :timeout-source builtin?
-         :grants {interest grant} :daily (:daily settings)}))))
-
-(defn- live [crew {:keys [scope interest analyzer timeout-source]}]
-  (let [current (policy (loader/snapshot "Agenda investigation") crew scope)]
-    (when (and (= interest (:interest current)) (= analyzer (:analyzer current))
-               (= (true? timeout-source) (:timeout-source current))) current)))
+(defn- live [crew row]
+  (policy/matching-source (loader/snapshot "Agenda investigation") crew row))
 
 (defn- permission [state policy scope effect]
   (let [interest (:interest policy)]
@@ -82,7 +70,7 @@
 (defn- ingress-policy [crew scope]
   (let [{:keys [config errors]} (loader/load-config-result {:root (loader/root) :fs (fs/instance)})]
     (require! (empty? errors))
-    (policy config crew scope)))
+    (policy/investigation config crew scope)))
 
 (defn report! [crew scope run reader]
   (doseq [id [crew scope run]] (j/segment! id))
@@ -105,7 +93,7 @@
 
 (defn- timeout-policy [crew state now]
   (let [config (loader/snapshot "Agenda timeout source")
-        settings (policy config crew timeouts/scope)
+        settings (policy/investigation config crew timeouts/scope)
         last-check (state [:timeout-admission])]
     (when (and (:timeout-source settings)
                (nil? (permission state settings timeouts/scope :read))

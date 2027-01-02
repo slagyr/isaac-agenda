@@ -57,6 +57,9 @@
                      :description "Allow the crew member to manage its standalone goals across conversations with the manage tool. All senders share this context."}
         :goal-awareness {:type :boolean
                          :description "Include one relevant open outcome and wait condition in direct conversations. Requires crew-goals and the manage tool."}
+        :investigation-reviews {:type :map
+                                :description "Offer a generic private investigation notice once on a direct CLI turn or to a named Lido token principal. Requires goal-awareness."
+                                :schema {:cli {:type :boolean} :lido-owner {:type :string}}}
         :goal-reviews {:type :map
                        :description "Offer a due review on the next conversation in an enabled channel. Requires goal-awareness."
                        :schema {:lido {:type :boolean} :cli {:type :boolean}}}
@@ -82,7 +85,7 @@
                        :daily {:type :int :validations [:positive?]}
                        :input {:type :int :validations [:positive?]}
                        :output {:type :int :validations [:positive?]}}}}}}}}}}}
- :isaac/cli {:agenda {:usage "agenda list <crew> | interest <crew> | failure <crew> <scope> <run> | investigations <crew> | signal <crew> <job-run-id> | receipts <crew> <turn> | history <crew> <id> | close <crew> | goals <crew> | reviews <crew> | goal <crew>  [--edn | --json]"
+ :isaac/cli {:agenda {:usage "agenda list <crew> | interest <crew> | failure <crew> <scope> <run> | investigations <crew> [--pending] | review <crew> <number> <action> | signal <crew> <job-run-id> | receipts <crew> <turn> | history <crew> <id> | close <crew> | goals <crew> | reviews <crew> | goal <crew>  [--edn | --json]"
                       :summary "Inspect promises and receipts or manage private goals"
                       :local-only true
                       :namespace isaac.agenda.cli}}}

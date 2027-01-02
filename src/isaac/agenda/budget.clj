@@ -3,7 +3,8 @@
   (:require [isaac.agenda.policy :as policy]
             [isaac.agenda.goals :as goals]
             [isaac.agenda.interests :as interests]
-            [isaac.agenda.journal :as j :refer [require!]])
+            [isaac.agenda.journal :as j :refer [require!]]
+            [isaac.foundation.config.loader :as loader])
   (:import (java.time Instant ZoneOffset)))
 
 (defn goal! [crew id]
@@ -44,14 +45,36 @@
         (+ input cached output))
     (do (require! (empty? (select-keys request [:input :cached :output]))) 0)))
 
+(defn- follow-up-policy! [crew state root account request user-policy]
+  ;; The assessment is verified. Only its explicitly authorized successor can use the account.
+  (let [{:keys [number effects ceiling]} (:follow-up account)
+        {:keys [scope goal revision effect]} request
+        source (get-in state [[:promotion number] :source])
+        row (state source)
+        active (policy/matching-source (loader/snapshot "Agenda follow-up") crew row)
+        id (:interest account)
+        grant (get-in active [:grants id])
+        supplied (get-in user-policy [:grants id])]
+    (require! (and (= :promoted (:state row)) (= root (:goal row)) (= goal (:follow-up row))
+                   (= 1 revision) (= scope (:scope row)) (= id (:interest row))
+                   (contains? effects effect) (pos-int? (:daily user-policy))
+                   (pos-int? (:limit supplied))
+                   (interests/allowed? state active {:interest id :scope scope :effect effect})
+                   (not (contains? (:approval grant) effect))))
+    (-> user-policy
+        (update :daily min (:daily active))
+        (update-in [:grants id :limit] min ceiling (:limit grant)))))
+
 (defn- authorize! [crew state {:keys [goal revision scope effect operation] :as req} host]
   (let [id (account-id state goal)
         account (state [:account id])
-        policy (policy/current crew host)
+        current (policy/current crew host)
+        policy (if (:follow-up account)
+                 (follow-up-policy! crew state id account req current)
+                 (do (goal! crew id) current))
         interest (:interest account)
         grant (get-in policy [:grants interest])
         approval (:approval grant)]
-    (goal! crew id)
     (j/segment! operation)
     (require! (and (= revision (:revision (goal! crew goal)))
                    (= req (select-keys req [:goal :revision :scope :effect :operation :input :cached :output]))

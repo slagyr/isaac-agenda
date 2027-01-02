@@ -3,6 +3,7 @@
   (:require [clojure.set :as set]
             [clojure.string :as str]
             [isaac.agenda.goals :as goals]
+            [isaac.agenda.investigation-review :as investigation-review]
             [isaac.agenda.review-reply :as reply]
             [isaac.agenda.reviews :as reviews]
             [isaac.agenda.policy :as policy]
@@ -55,18 +56,19 @@
             (reviews/offer! crew (:id turn) (if match [match] plans)))
           (some-> match reminder)))))
 
-(defn- lookup [root crew host channels]
+(defn- lookup [root crew host channels notices]
   (let [{:keys [input origin] :as turn} (goals/check-turn! (fs/instance) root crew host)]
     (when (and (direct? turn) (string? input) (not (str/blank? input)))
       (let [topic (terms input)
             review? (and (#{:cli :lido} (:kind origin)) (true? (get channels (:kind origin))))]
-        (when (or review? (seq topic) (#{:imessage :gchat} (:kind origin)))
-          (select-note crew turn topic review?))))))
+        (or (when (or review? (seq topic) (#{:imessage :gchat} (:kind origin)))
+              (select-note crew turn topic review?))
+            (investigation-review/offer! crew turn notices))))))
 
 (defn note [{:keys [crew] :as host}]
   (try
-    (let [{:keys [crew-goals goal-awareness lido-owner goal-reviews]} (policy/goal-access crew)]
+    (let [{:keys [crew-goals goal-awareness lido-owner goal-reviews investigation-reviews]} (policy/goal-access crew)]
       (when (and (true? crew-goals) (true? goal-awareness) (nil? lido-owner))
         (let [root (loader/root)]
-          (turns/with-turn-lock root #(lookup root crew host goal-reviews)))))
+          (turns/with-turn-lock root #(lookup root crew host goal-reviews investigation-reviews)))))
     (catch Exception _ nil)))

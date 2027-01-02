@@ -4,6 +4,7 @@
             [clojure.string :as str]
             [isaac.agenda.capture :as capture]
             [isaac.agenda.goal :as goal]
+            [isaac.agenda.journal :as journal]
             [isaac.agent.turn.store :as turns]
             [isaac.foundation.config.loader :as loader]
             [isaac.foundation.fs :as fs])
@@ -65,7 +66,7 @@
 
 (defn- append! [filesystem dir crew journal command host]
   (let [{:keys [goals number]} journal
-        command (if (= :create (:op command)) (assoc command :id (str (random-uuid))) command)
+        command (if (and (= :create (:op command)) (nil? (:id command))) (assoc command :id (str (random-uuid))) command)
         event (cond-> {:owner crew :command command :at (str (Instant/now)) :number number}
                 host (assoc :turn (:request-id host) :session (:session-key host)))
         updated (apply-event goals event)
@@ -74,6 +75,21 @@
     (when-not (= event (read-event filesystem path crew number))
       (throw (ex-info "Unconfirmed goal event" {})))
     (get updated (:id command))))
+
+(defn materialize-follow-up!
+  "Recover a creation reserved in the investigation journal, including a crash after the goal write."
+  [crew number]
+  (let [root (loader/root) dir (directory root crew)]
+    (turns/with-turn-lock root
+      (fn []
+        (let [disk (fs/instance)
+              {:keys [command]} (get (journal/state crew) [:promotion number])
+              {:keys [goals] :as log} (load-goals disk dir crew)]
+          (journal/require! (and (= :create (:op command)) (:id command)))
+          (if-let [existing (get goals (:id command))]
+            (do (journal/require! (= command (:command (first (:history existing)))))
+                existing)
+            (append! disk dir crew log command nil)))))))
 
 (defn submit!
   "Apply a command from the local operator or an authorized host. Host context is never model input."
