@@ -21,9 +21,12 @@
                                [:investigations investigations/check!]]
               [crew route] (outbound/configured-routes slice purpose)
               :when (true? (:enabled route))]
-        (let [handler (fn [_]
+        (let [cursor (atom nil)
+              handler (fn [_]
                         (when (= generation (:generation @running))
-                          (check! crew (:clock runtime))))
+                          (if (= purpose :investigations)
+                            (check! crew (:clock runtime) cursor)
+                            (check! crew (:clock runtime)))))
               id (scheduler/every! runtime 60000 handler {:coalesce :skip})]
           (swap! running update :ids conj id))))))
 
