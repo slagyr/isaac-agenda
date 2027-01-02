@@ -50,6 +50,11 @@ A promoted goal shares the assessment's spending account. A [private
 conversation notice](resources/isaac/agenda/handbook.md#mention-pending-investigations-privately)
 can remind the operator without exposing findings.
 
+In a private test installation, [sandbox storage checks](resources/isaac/agenda/handbook.md#sandbox-storage-checks)
+can rank directory usage after a reported storage failure. Removing one
+configured temporary file requires explicit approval. A later measurement
+verifies the available space.
+
 ## Connecting the host
 
 [Owner handoffs](resources/isaac/agenda/handbook.md#owner-handoffs) require

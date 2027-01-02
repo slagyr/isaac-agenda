@@ -74,6 +74,12 @@
                       {:enabled {:type :boolean}
                        :scope {:type :string}
                        :effects {:type :ignore :set-type? true :validations [:keyword-set?]}
+                       :disk {:type :map :description "Opt in to a quota check under agenda-sandbox for this job scope."
+                              :schema {:directories {:type :seq :spec {:type :string}
+                                                     :description "Up to eight permitted sandbox directory names."}
+                                       :quota-bytes {:type :int :validations [:positive?] :description "Logical byte allowance across selected directories."}
+                                       :min-free-bytes {:type :int :validations [:positive?] :description "Available bytes required to verify the goal."}
+                                       :disposable {:type :string :description "Optional exact directory/file.tmp eligible for one approved removal."}}}
                        :analyzer {:type :string :description "Optional trusted, bounded analyzer registered by the host."}
                        :approval {:type :ignore :set-type? true :validations [:keyword-set?]}
                        :limit {:type :int :validations [:positive?]}}}}
@@ -85,7 +91,7 @@
                        :daily {:type :int :validations [:positive?]}
                        :input {:type :int :validations [:positive?]}
                        :output {:type :int :validations [:positive?]}}}}}}}}}}}
- :isaac/cli {:agenda {:usage "agenda list <crew> | interest <crew> | failure <crew> <scope> <run> | investigations <crew> [--pending] | review <crew> <number> <action> | signal <crew> <job-run-id> | receipts <crew> <turn> | history <crew> <id> | close <crew> | goals <crew> | reviews <crew> | goal <crew>  [--edn | --json]"
+ :isaac/cli {:agenda {:usage "agenda list <crew> | interest <crew> | failure <crew> <scope> <run> | investigations <crew> [--pending] | review <crew> <number> <action> | cleanup <crew> <number> <action> <proposal> | signal <crew> <job-run-id> | receipts <crew> <turn> | history <crew> <id> | close <crew> | goals <crew> | reviews <crew> | goal <crew>  [--edn | --json]"
                       :summary "Inspect promises and receipts or manage private goals"
                       :local-only true
                       :namespace isaac.agenda.cli}}}
